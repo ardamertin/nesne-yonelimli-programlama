@@ -2,10 +2,9 @@ namespace WindowsFormsApp5
 {
     public class Kisi
     {
-        public string ad;
-        public string soyad;
+        public string ad, soyad;
 
-        public virtual string BilgiGetir()
+        public string BilgiGetir()
         {
             return "Ad: " + ad + "\nSoyad: " + soyad;
         }
