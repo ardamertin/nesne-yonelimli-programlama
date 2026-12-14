@@ -17,13 +17,15 @@ namespace SimitProjesi.Forms.Sayfalar
 
         private readonly Panel _bosDurum = new() { Dock = DockStyle.Fill, BackColor = Tema.Arkaplan };
         private readonly Panel _aktifDurum = new() { Dock = DockStyle.Fill, BackColor = Tema.Arkaplan };
-        private readonly Panel _geofenceBandi = new() { Dock = DockStyle.Top, Height = 52, BackColor = Tema.Kirmizi, Visible = false };
+        // Yasaklı bölge bandı için ayrılmış sabit alan: hiç gizlenmez, yalnızca stili değişir.
+        private readonly Panel _geofenceBandi = new() { Dock = DockStyle.Top, Height = 52, BackColor = Tema.Kart };
         private readonly Label _geofenceMetni = new()
         {
             Dock = DockStyle.Fill,
             Font = Tema.AltBaslik,
-            ForeColor = Color.White,
-            BackColor = Tema.Kirmizi,
+            ForeColor = Tema.Camgobegi,
+            BackColor = Tema.Kart,
+            Text = "✓  Serbest bölge — sürüş bu konumda bitirilebilir.",
             TextAlign = ContentAlignment.MiddleLeft,
             Padding = new Padding(18, 0, 0, 0)
         };
@@ -320,19 +322,29 @@ namespace SimitProjesi.Forms.Sayfalar
         private void BolgeDegisti(YasakliBolge? bolge, bool sesli)
         {
             _bolge = bolge;
+            // Bant her zaman görünür (sabit yükseklik); yalnızca rengi ve metni değişir,
+            // böylece bölgeye girip çıkarken "Sürüşü Bitir" butonu yerinden kaymaz.
             if (bolge is null)
             {
-                _geofenceBandi.Visible = false;
+                BantStili(yasakli: false, "✓  Serbest bölge — sürüş bu konumda bitirilebilir.");
                 _bolgeDurumu.Text = "✓ Serbest bölge";
                 _bolgeDurumu.ForeColor = Tema.Camgobegi;
                 return;
             }
-            _geofenceMetni.Text = $"⛔  YASAKLI BÖLGE: {bolge.Ad} — {bolge.Aciklama}. Burada park edilemez, sürüş bitirilemez!";
-            _geofenceBandi.Visible = true;
+            BantStili(yasakli: true, $"⛔  YASAKLI BÖLGE: {bolge.Ad} — {bolge.Aciklama}. Burada park edilemez, sürüş bitirilemez!");
             _bolgeDurumu.Text = "⛔ " + bolge.Ad;
             _bolgeDurumu.ForeColor = Tema.Kirmizi;
             if (sesli) AlarmCal();
             if (_yolculuk is not null) Guncelle();
+        }
+
+        private void BantStili(bool yasakli, string metin)
+        {
+            Color zemin = yasakli ? Tema.Kirmizi : Tema.Kart;
+            _geofenceBandi.BackColor = zemin;
+            _geofenceMetni.BackColor = zemin;
+            _geofenceMetni.ForeColor = yasakli ? Color.White : Tema.Camgobegi;
+            _geofenceMetni.Text = metin;
         }
 
         /// <summary>Sesli geofence uyarısı (sistem uyarı sesi + iki tonlu bip).</summary>
