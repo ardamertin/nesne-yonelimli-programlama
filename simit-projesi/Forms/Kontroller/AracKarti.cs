@@ -22,7 +22,7 @@ namespace SimitProjesi.Forms.Kontroller
             _cerceve = kritik ? Tema.Kirmizi : tasit.MusaitMi ? Tema.Mor : Tema.Cizgi;
 
             var kod = Etiket(tasit.Kod, Tema.KartKod, Tema.Metin, 16, 14);
-            var tur = Etiket(Tema.TurAdi(tasit.Tip).ToUpperInvariant(), Tema.KucukKalin, Tema.Camgobegi, 18, 42);
+            var tur = Etiket(Tema.TurBasligi(tasit.Tip), Tema.KucukKalin, Tema.Camgobegi, 18, 42);
             var istasyon = Etiket("◉ " + istasyonAdi, Tema.Kucuk, Tema.MetinSoluk, 16, 62);
             Controls.AddRange(new Control[] { kod, tur, istasyon });
 

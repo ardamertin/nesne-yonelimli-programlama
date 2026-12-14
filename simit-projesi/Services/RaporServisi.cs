@@ -51,7 +51,16 @@ namespace SimitProjesi.Services
             return yeni;
         }
 
-        public DataTable YolculukGecmisi() => _db.TumYolculuklariGetir();
+        /// <summary>Tüm yolculuklar; "Tür" sütunu yalnızca gösterim için çevrilir (DB değeri değişmez).</summary>
+        public DataTable YolculukGecmisi()
+        {
+            DataTable tablo = _db.TumYolculuklariGetir();
+            if (tablo.Columns.Contains("Tür"))
+                foreach (DataRow satir in tablo.Rows)
+                    if (satir["Tür"] is string tip)
+                        satir["Tür"] = Tasit.GorunenAd(tip);
+            return tablo;
+        }
 
         // ---------- Filo Yönetimi ----------
 

@@ -205,13 +205,11 @@ namespace SimitProjesi.Forms
             return yol;
         }
 
-        public static string TurAdi(string tip) => tip switch
-        {
-            "Bisiklet" => "Bisiklet",
-            "Scooter" => "Scooter",
-            "ElektrikliBisiklet" => "E-Bisiklet",
-            _ => tip
-        };
+        public static string TurAdi(string tip) => Models.Tasit.GorunenAd(tip);
+
+        /// <summary>Türkçe büyük harf (i → İ): "E-Bisiklet" → "E-BİSİKLET".</summary>
+        public static string TurBasligi(string tip) =>
+            TurAdi(tip).ToUpper(System.Globalization.CultureInfo.GetCultureInfo("tr-TR"));
 
         public static string DurumAdi(Models.TasitDurumu d) => d switch
         {

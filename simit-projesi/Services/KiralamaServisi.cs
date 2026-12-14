@@ -98,7 +98,7 @@ namespace SimitProjesi.Services
             Para gerekli = OnOdemeTutari(guncel);
             if (kullanici.Bakiye.Tutar < gerekli.Tutar)
                 throw new InvalidOperationException(
-                    $"Yetersiz bakiye. {guncel.Tip} için en az {OnOdemeSuresi} karşılığı {gerekli} gerekir; bakiyeniz {kullanici.Bakiye}.");
+                    $"Yetersiz bakiye. {guncel.TurAdi} için en az {OnOdemeSuresi} karşılığı {gerekli} gerekir; bakiyeniz {kullanici.Bakiye}.");
 
             return guncel;
         }

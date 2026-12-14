@@ -20,6 +20,20 @@ namespace SimitProjesi.Models
         public int? IstasyonId { get; set; }
 
         public abstract string Tip { get; }
+
+        /// <summary>
+        /// Kullanıcıya gösterilen tür adı — tek kaynak. <see cref="Tip"/> (DB değeri) değişmez,
+        /// yalnızca gösterimde çevrilir: "ElektrikliBisiklet" → "E-Bisiklet".
+        /// </summary>
+        public static string GorunenAd(string tip) => tip switch
+        {
+            "Bisiklet" => "Bisiklet",
+            "Scooter" => "Scooter",
+            "ElektrikliBisiklet" => "E-Bisiklet",
+            _ => tip
+        };
+
+        public string TurAdi => GorunenAd(Tip);
         public virtual bool BataryaVarMi => true;
 
         public double BataryaYuzdesi
@@ -79,6 +93,6 @@ namespace SimitProjesi.Models
         }
 
         public override string ToString() =>
-            BataryaVarMi ? $"{Kod} ({Tip}) - %{BataryaYuzdesi:0} - {Durum}" : $"{Kod} ({Tip}) - {Durum}";
+            BataryaVarMi ? $"{Kod} ({TurAdi}) - %{BataryaYuzdesi:0} - {Durum}" : $"{Kod} ({TurAdi}) - {Durum}";
     }
 }

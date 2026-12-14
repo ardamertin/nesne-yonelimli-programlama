@@ -76,7 +76,7 @@ namespace SimitProjesi.Forms.Kontroller
 
             Ekle(Etiket(tasit.Kod, Tema.Buyuk, Tema.Metin, Kenar - 3, 42));
             Color turRengi = tasit.Tip == "Scooter" ? Tema.Mor : Tema.Camgobegi;
-            Ekle(Etiket(TurBasligi(tasit.Tip), Tema.KucukKalin, turRengi, Kenar, 88));
+            Ekle(Etiket(Tema.TurBasligi(tasit.Tip), Tema.KucukKalin, turRengi, Kenar, 88));
             var istasyon = Etiket("◉ " + istasyonAdi, Tema.Normal, Tema.MetinSoluk, Kenar, 108);
             istasyon.AutoSize = false;
             istasyon.AutoEllipsis = true;
@@ -179,12 +179,6 @@ namespace SimitProjesi.Forms.Kontroller
             _qr = null;
             Kapatildi?.Invoke(this, EventArgs.Empty);
         }
-
-        private static string TurBasligi(string tip) => tip switch
-        {
-            "ElektrikliBisiklet" => "ELEKTRİKLİ BİSİKLET",
-            _ => Tema.TurAdi(tip).ToUpperInvariant()
-        };
 
         private void Satir(string baslik, string deger, Font font, Color renk, int y)
         {
