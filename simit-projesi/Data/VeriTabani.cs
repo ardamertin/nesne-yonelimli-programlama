@@ -329,13 +329,15 @@ namespace SimitProjesi.Data
         public List<Tasit> IstasyondakiTasitlariGetir(int istasyonId, bool sadeceMusait = false)
         {
             using var baglanti = BaglantiAc();
-            using var komut = Komut(baglanti, TasitSecimi + " WHERE IstasyonID = @IstasyonID" +
-                                              (sadeceMusait ? " AND Durum = @Durum" : string.Empty) + " ORDER BY Kod;");
+            using var komut = Komut(baglanti, TasitSecimi + " WHERE IstasyonID = @IstasyonID ORDER BY Kod;");
             P(komut, "@IstasyonID", istasyonId);
-            if (sadeceMusait) P(komut, "@Durum", TasitDurumu.Musait);
             using var r = komut.ExecuteReader();
             var liste = new List<Tasit>();
-            while (r.Read()) liste.Add(TasitOku(r));
+            while (r.Read())
+            {
+                Tasit t = TasitOku(r);
+                if (!sadeceMusait || t.MusaitMi) liste.Add(t);
+            }
             return liste;
         }
 
@@ -354,20 +356,6 @@ namespace SimitProjesi.Data
             P(komut, "@Durum", durum);
             P(komut, "@Id", tasitId);
             return komut.ExecuteNonQuery() == 1;
-        }
-
-        public (int Toplam, int Musait, int Kullanimda) TasitOzeti()
-        {
-            using var baglanti = BaglantiAc();
-            using var komut = Komut(baglanti, @"SELECT COUNT(*),
-                                                       COALESCE(SUM(CASE WHEN Durum = @Musait THEN 1 ELSE 0 END), 0),
-                                                       COALESCE(SUM(CASE WHEN Durum = @Kullanimda THEN 1 ELSE 0 END), 0)
-                                                FROM Tasitlar;");
-            P(komut, "@Musait", TasitDurumu.Musait);
-            P(komut, "@Kullanimda", TasitDurumu.Kullanimda);
-            using var r = komut.ExecuteReader();
-            r.Read();
-            return (Tamsayi(r.GetValue(0)), Tamsayi(r.GetValue(1)), Tamsayi(r.GetValue(2)));
         }
 
         /// <summary>Kullanımda olmayan bir aracın bakım durumunu / bataryasını günceller.</summary>
@@ -602,26 +590,39 @@ namespace SimitProjesi.Data
             string oran = Sqlite
                 ? "ROUND(COUNT(t.TasitID) * 100.0 / i.Kapasite, 1)"
                 : "CAST(COUNT(t.TasitID) * 100.0 / i.Kapasite AS DECIMAL(5,1))";
-            using var komut = Komut(baglanti, $@"SELECT i.Ad AS [İstasyon], i.Kapasite AS [Kapasite],
+            // "Müsait" sütunu SQL'de değil, Tasit.MusaitMi (tek tanım) ile C#'ta doldurulur.
+            using var komut = Komut(baglanti, $@"SELECT i.IstasyonID AS [IstasyonID], i.Ad AS [İstasyon], i.Kapasite AS [Kapasite],
                                                         COUNT(t.TasitID) AS [Araç Sayısı],
-                                                        COALESCE(SUM(CASE WHEN t.Durum = @Musait THEN 1 ELSE 0 END), 0) AS [Müsait],
+                                                        0 AS [Müsait],
                                                         COALESCE(SUM(CASE WHEN t.Durum = @Bakimda THEN 1 ELSE 0 END), 0) AS [Bakımda],
                                                         {oran} AS [Doluluk %]
                                                  FROM Istasyonlar i
                                                  LEFT JOIN Tasitlar t ON t.IstasyonID = i.IstasyonID
                                                  GROUP BY i.IstasyonID, i.Ad, i.Kapasite
                                                  ORDER BY [Doluluk %] DESC;");
-            P(komut, "@Musait", TasitDurumu.Musait);
             P(komut, "@Bakimda", TasitDurumu.Bakimda);
-            return TabloYukle(komut, new Dictionary<string, Type>
+            DataTable tablo = TabloYukle(komut, new Dictionary<string, Type>
             {
+                ["IstasyonID"] = typeof(int),
                 ["Kapasite"] = typeof(int),
                 ["Araç Sayısı"] = typeof(int),
                 ["Müsait"] = typeof(int),
                 ["Bakımda"] = typeof(int),
                 ["Doluluk %"] = typeof(decimal)
             });
+            Dictionary<int, int> musait = MusaitSayilari();
+            foreach (DataRow satir in tablo.Rows)
+                satir["Müsait"] = musait.GetValueOrDefault((int)satir["IstasyonID"]);
+            tablo.Columns.Remove("IstasyonID");
+            return tablo;
         }
+
+        /// <summary>İstasyon başına kiralanabilir araç sayısı (<see cref="Tasit.MusaitMi"/>).</summary>
+        private Dictionary<int, int> MusaitSayilari() =>
+            TasitlariGetir()
+                .Where(t => t.IstasyonId is not null && t.MusaitMi)
+                .GroupBy(t => t.IstasyonId!.Value)
+                .ToDictionary(g => g.Key, g => g.Count());
 
         /// <summary>İstasyon bazlı gelir (biten yolculukların başlangıç istasyonuna göre) ve kullanım yoğunluğu.</summary>
         public List<IstasyonGelirOzeti> IstasyonGelirRaporu()
@@ -629,26 +630,28 @@ namespace SimitProjesi.Data
             using var baglanti = BaglantiAc();
             using var komut = Komut(baglanti, @"SELECT i.IstasyonID, i.Ad, i.Kapasite,
                                                        COALESCE(y.Adet, 0), COALESCE(y.Gelir, 0), COALESCE(y.Dakika, 0),
-                                                       COALESCE(a.Arac, 0), COALESCE(a.Musait, 0)
+                                                       COALESCE(a.Arac, 0)
                                                 FROM Istasyonlar i
                                                 LEFT JOIN (SELECT BaslangicIstasyonID AS IstasyonID, COUNT(*) AS Adet,
                                                                   SUM(Ucret) AS Gelir, SUM(SureDakika) AS Dakika
                                                            FROM Yolculuklar WHERE BitisZamani IS NOT NULL
                                                            GROUP BY BaslangicIstasyonID) y ON y.IstasyonID = i.IstasyonID
-                                                LEFT JOIN (SELECT IstasyonID, COUNT(*) AS Arac,
-                                                                  SUM(CASE WHEN Durum = @Musait THEN 1 ELSE 0 END) AS Musait
+                                                LEFT JOIN (SELECT IstasyonID, COUNT(*) AS Arac
                                                            FROM Tasitlar WHERE IstasyonID IS NOT NULL
                                                            GROUP BY IstasyonID) a ON a.IstasyonID = i.IstasyonID
                                                 ORDER BY i.Ad;");
-            P(komut, "@Musait", TasitDurumu.Musait);
-            using var r = komut.ExecuteReader();
             var liste = new List<IstasyonGelirOzeti>();
-            while (r.Read())
+            Dictionary<int, int> musait = MusaitSayilari();
+            using (var r = komut.ExecuteReader())
             {
-                liste.Add(new IstasyonGelirOzeti(
-                    Tamsayi(r.GetValue(0)), r.GetString(1), Tamsayi(r.GetValue(2)),
-                    Tamsayi(r.GetValue(3)), new Para(Ondalik(r, 4)), Tamsayi(r.GetValue(5)),
-                    Tamsayi(r.GetValue(6)), Tamsayi(r.GetValue(7))));
+                while (r.Read())
+                {
+                    int istasyonId = Tamsayi(r.GetValue(0));
+                    liste.Add(new IstasyonGelirOzeti(
+                        istasyonId, r.GetString(1), Tamsayi(r.GetValue(2)),
+                        Tamsayi(r.GetValue(3)), new Para(Ondalik(r, 4)), Tamsayi(r.GetValue(5)),
+                        Tamsayi(r.GetValue(6)), musait.GetValueOrDefault(istasyonId)));
+                }
             }
             return liste;
         }

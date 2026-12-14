@@ -15,9 +15,12 @@ namespace SimitProjesi.Services
 
         public OzetIstatistik Ozet()
         {
-            var (toplam, musait, kullanimda) = _db.TasitOzeti();
-            int kritik = _db.TasitlariGetir().Count(KiralamaServisi.KritikBatarya);
-            return new OzetIstatistik(toplam, musait, kullanimda, kritik);
+            List<Tasit> tasitlar = _db.TasitlariGetir();
+            return new OzetIstatistik(
+                tasitlar.Count,
+                tasitlar.Count(t => t.MusaitMi),
+                tasitlar.Count(t => t.Durum == TasitDurumu.Kullanimda),
+                tasitlar.Count(KiralamaServisi.KritikBatarya));
         }
 
         /// <summary>Kritik bataryalı araçlar en üstte olacak şekilde tüm araçlar.</summary>

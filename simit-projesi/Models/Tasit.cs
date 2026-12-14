@@ -57,6 +57,10 @@ namespace SimitProjesi.Models
             return 0.5 * sure.Dakika;
         }
 
+        /// <summary>
+        /// "Müsait" tanımının TEK kaynağı: durumu Müsait ve (bataryasızsa ya da) bataryası
+        /// %15 kiralama eşiğinin üstünde, yani şu an kiralanabilir. Tüm sayaçlar bunu kullanır.
+        /// </summary>
         public virtual bool MusaitMi =>
             Durum == TasitDurumu.Musait &&
             (!BataryaVarMi || BataryaYuzdesi >= MinimumKiralamaBataryasi);
