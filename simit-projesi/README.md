@@ -7,7 +7,9 @@ Bisiklet, scooter ve elektrikli bisiklet kiralama sistemi. Nesne Yönelimli Prog
 ## Özellikler
 
 - **İstasyonlar & Kiralama:** WebView2 + Leaflet ile canlı harita: 5 İstanbul istasyonu, araç pinleri, tür filtreleri ve kırmızı yasaklı bölgeler. İnternet ya da WebView2 yoksa uygulama otomatik olarak liste görünümüne geçer.
-- **Çift doğrulama:** Araca özel dinamik QR (HMAC-SHA256 imzalı, 30 sn'de bir yenilenir) OpenCV ile okunur, ardından Face ID (Haar Cascade) gelir. Kamera yoksa Face ID simülasyonla çalışır.
+- **Çift doğrulama (demo):**
+  - **QR:** Telefonla QR okutmanın simülasyonudur. Araca özel dinamik QR (HMAC-SHA256 imzalı, 30 sn'de bir yenilenir) kartta gösterilir; uygulama bu kendi ürettiği görüntüyü OpenCV ile çözer ve imzayı, araç kodunu ve süreyi doğrular. Gerçek bir kameradan QR okunmaz.
+  - **Face ID:** Şu an yalnızca **yüz algılama**dır (Haar Cascade: kamerada tek bir yüz var mı?), **kimlik doğrulama değildir**; kameraya bakan herhangi bir kişi kilidi açar. Kamera yoksa simülasyonla çalışır.
 - **Aktif Yolculuk:** Haritada canlı rota ve HUD (hedef hız 15-25 km/s, kalkışta hızlanır; süre, anlık tutar, mesafe, batarya). Simülasyon hızı 1x/5x/20x seçilebilir.
 - **Geofencing:** 5 yasaklı bölge vardır. Bu bölgelerde sürüş bitirilemez (`GeofenceIhlaliException`); bölgeye girildiğinde sesli ve görsel uyarı verilir.
 - **Dinamik tarife:** Normal 1.0x · Yağmurlu & Yoğun Saat 1.5x · Gece İndirimi 0.8x.
