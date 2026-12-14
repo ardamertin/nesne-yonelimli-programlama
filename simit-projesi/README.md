@@ -8,7 +8,7 @@ Bisiklet, scooter ve elektrikli bisiklet kiralama sistemi. Nesne Yönelimli Prog
 
 - **İstasyonlar & Kiralama:** WebView2 + Leaflet ile canlı harita: 5 İstanbul istasyonu, araç pinleri, tür filtreleri ve kırmızı yasaklı bölgeler. İnternet ya da WebView2 yoksa uygulama otomatik olarak liste görünümüne geçer.
 - **Çift doğrulama:** Araca özel dinamik QR (HMAC-SHA256 imzalı, 30 sn'de bir yenilenir) OpenCV ile okunur, ardından Face ID (Haar Cascade) gelir. Kamera yoksa Face ID simülasyonla çalışır.
-- **Aktif Yolculuk:** Haritada canlı rota ve HUD (hız, süre, anlık tutar, mesafe, batarya). Simülasyon hızı 1x/5x/20x seçilebilir.
+- **Aktif Yolculuk:** Haritada canlı rota ve HUD (hedef hız 15-25 km/s, kalkışta hızlanır; süre, anlık tutar, mesafe, batarya). Simülasyon hızı 1x/5x/20x seçilebilir.
 - **Geofencing:** 5 yasaklı bölge vardır. Bu bölgelerde sürüş bitirilemez (`GeofenceIhlaliException`); bölgeye girildiğinde sesli ve görsel uyarı verilir.
 - **Dinamik tarife:** Normal 1.0x · Yağmurlu & Yoğun Saat 1.5x · Gece İndirimi 0.8x.
 - **Filo Yönetimi** (yönetici şifresi gerekir): tarife modu, saha şarj ekibi, istasyon bazında gelir ve yoğunluk.
@@ -22,6 +22,8 @@ Bisiklet, scooter ve elektrikli bisiklet kiralama sistemi. Nesne Yönelimli Prog
 | Elektrikli Bisiklet | 3 TL   | 3,25 TL | %0,6 / dk        |
 
 Bataryası %15'in altında olan elektrikli taşıt kiralanamaz.
+
+> **Not:** Toplam ücret tek seferde yuvarlanır: `(açılış + dakika × süre) × tarife çarpanı`. Bu yüzden ekranda gösterilen birim fiyatlarla elle yapılan hesap, tahsil edilen toplamdan 1 kuruş farklı olabilir. Örneğin 1,5x tarifede 2 dakikalık E-Bisiklet sürüşü için tahsil edilen tutar 14,25 TL'dir; gösterilen fiyatlarla hesap ise 4,50 + 2 × 4,88 = 14,26 TL çıkar.
 
 ## Gereksinimler
 
