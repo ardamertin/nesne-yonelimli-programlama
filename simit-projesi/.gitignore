@@ -1,0 +1,14 @@
+# Derleme çıktıları
+bin/
+obj/
+
+# Visual Studio
+.vs/
+*.user
+
+# Tek dosya yayın paketi (~101 MB, GitHub'ın 100 MB sınırını aşar)
+YayinPaketi/
+
+# Çalışma zamanı dosyaları
+Logs/
+simit_local.db
