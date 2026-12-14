@@ -43,11 +43,17 @@ namespace SimitProjesi.Models
             IstasyonId = istasyonId;
         }
 
+        /// <summary>Tarifesiz (Normal 1.0x) dakika ücreti. Varsayılan: 3,00 TL/dk.</summary>
+        public virtual Para TabanDakikaUcreti => new(3.00m);
+
+        /// <summary>Tarifesiz (Normal 1.0x) açılış ücreti. Varsayılan: 0 TL.</summary>
+        public virtual Para TabanAcilisUcreti => Para.Sifir;
+
         /// <summary>Verilen süre için toplam ücreti hesaplar. Varsayılan: 3,00 TL/dk.</summary>
         public virtual Para DakikaUcretiHesapla(Sure sure)
         {
             ArgumentNullException.ThrowIfNull(sure);
-            return Tarife.Uygula(new Para(3.00m) * sure);
+            return Tarife.Uygula(TabanDakikaUcreti * sure);
         }
 
         /// <summary>Verilen sürede tüketilecek batarya yüzdesi. Varsayılan: %0,5/dk.</summary>

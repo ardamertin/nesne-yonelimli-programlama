@@ -12,6 +12,8 @@ namespace SimitProjesi.Models
         }
 
         public override string Tip => "Scooter";
+        public override Para TabanDakikaUcreti => DakikaUcreti;
+        public override Para TabanAcilisUcreti => AcilisUcreti;
 
         public override Para DakikaUcretiHesapla(Sure sure)
         {

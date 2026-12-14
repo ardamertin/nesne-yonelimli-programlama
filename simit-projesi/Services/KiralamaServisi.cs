@@ -28,13 +28,15 @@ namespace SimitProjesi.Services
             return sonuc;
         }
 
-        /// <summary>Marjinal dakika ücreti: Ücret(2 dk) − Ücret(1 dk).</summary>
-        public static Para BirimDakikaUcreti(Tasit t) =>
-            t.DakikaUcretiHesapla(new Sure(2)) - t.DakikaUcretiHesapla(new Sure(1));
+        /// <summary>
+        /// Ekranda gösterilen dakika ücreti: taban ücret × aktif tarife çarpanı, tek seferde
+        /// yuvarlanır (Para: decimal, 2 hane, AwayFromZero). Örn. 3,25 × 1,5 = 4,875 → 4,88.
+        /// Tahsil edilen tutar bundan bağımsızdır: <see cref="Tasit.DakikaUcretiHesapla"/>.
+        /// </summary>
+        public static Para BirimDakikaUcreti(Tasit t) => Tarife.Uygula(t.TabanDakikaUcreti);
 
-        /// <summary>Açılış ücreti: Ücret(1 dk) − birim dakika ücreti.</summary>
-        public static Para AcilisUcreti(Tasit t) =>
-            t.DakikaUcretiHesapla(new Sure(1)) - BirimDakikaUcreti(t);
+        /// <summary>Ekranda gösterilen açılış ücreti: taban açılış × aktif tarife çarpanı.</summary>
+        public static Para AcilisUcreti(Tasit t) => Tarife.Uygula(t.TabanAcilisUcreti);
 
         public static Para OnOdemeTutari(Tasit t) => t.DakikaUcretiHesapla(OnOdemeSuresi);
 

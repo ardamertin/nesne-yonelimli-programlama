@@ -14,6 +14,8 @@ namespace SimitProjesi.Models
 
         public override string Tip => "ElektrikliBisiklet";
         public override bool BataryaVarMi => true;
+        public override Para TabanDakikaUcreti => DakikaUcreti;
+        public override Para TabanAcilisUcreti => AcilisUcreti;
 
         public override Para DakikaUcretiHesapla(Sure sure)
         {
