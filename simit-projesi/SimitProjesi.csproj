@@ -9,7 +9,7 @@
     <RootNamespace>SimitProjesi</RootNamespace>
     <AssemblyName>SimitProjesi</AssemblyName>
     <RollForward>Major</RollForward>
-    <DefaultItemExcludes>$(DefaultItemExcludes);YayinPaketi\**</DefaultItemExcludes>
+    <DefaultItemExcludes>$(DefaultItemExcludes);YayinPaketi\**;SimitProjesi.Tests\**</DefaultItemExcludes>
   </PropertyGroup>
 
   <ItemGroup>
