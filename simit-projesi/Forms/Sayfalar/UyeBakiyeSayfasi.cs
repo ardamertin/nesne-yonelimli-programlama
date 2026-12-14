@@ -13,6 +13,7 @@ namespace SimitProjesi.Forms.Sayfalar
         private readonly Label _adSoyad = Tema.Etiket("", Tema.AltBaslik);
         private readonly Label _iletisim = Tema.Etiket("", Tema.Normal, Tema.MetinSoluk);
         private readonly Label _bakiye = Tema.Etiket("", Tema.Buyuk, Tema.Camgobegi);
+        private readonly Label _yuzDurumu = Tema.Etiket("", Tema.Kucuk, Tema.MetinSoluk);
         private readonly NumericUpDown _tutar = new()
         {
             Width = 120,
@@ -37,7 +38,7 @@ namespace SimitProjesi.Forms.Sayfalar
             var duzen = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 2, BackColor = Tema.Arkaplan };
             duzen.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
             duzen.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
-            duzen.RowStyles.Add(new RowStyle(SizeType.Absolute, 360));
+            duzen.RowStyles.Add(new RowStyle(SizeType.Absolute, 410));
             duzen.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
             duzen.Controls.Add(UyeKarti(), 0, 0);
@@ -96,6 +97,15 @@ namespace SimitProjesi.Forms.Sayfalar
             ozel.Controls.Add(yukle);
             akis.Controls.Add(ozel);
 
+            var yuzSatiri = new FlowLayoutPanel { AutoSize = true, BackColor = Tema.Kart, WrapContents = false, Margin = new Padding(0, 12, 0, 0) };
+            var yuzKaydet = Tema.IkincilButon("Yüzümü Kaydet", 150, 36);
+            yuzKaydet.Margin = new Padding(0, 0, 10, 0);
+            yuzKaydet.Click += (_, _) => YuzKaydet();
+            _yuzDurumu.Margin = new Padding(0, 9, 0, 0);
+            yuzSatiri.Controls.Add(yuzKaydet);
+            yuzSatiri.Controls.Add(_yuzDurumu);
+            akis.Controls.Add(yuzSatiri);
+
             kart.Icerik.Controls.Add(akis);
             return kart;
         }
@@ -151,10 +161,14 @@ namespace SimitProjesi.Forms.Sayfalar
                 if (aktif is null)
                 {
                     _adSoyad.Text = "Üye seçilmedi";
-                    _iletisim.Text = _bakiye.Text = "";
+                    _iletisim.Text = _bakiye.Text = _yuzDurumu.Text = "";
                     _odemeler.DataSource = null;
                     return;
                 }
+
+                bool yuzVar = _s.Yuz.KayitVarMi(aktif.Id);
+                _yuzDurumu.Text = yuzVar ? "✓ Yüz kayıtlı" : "Yüz kaydı yok";
+                _yuzDurumu.ForeColor = yuzVar ? Tema.Camgobegi : Tema.MetinSoluk;
 
                 _adSoyad.Text = aktif.AdSoyad;
                 _iletisim.Text = $"{aktif.Email}  •  {aktif.Telefon ?? "telefon yok"}  •  üye: {aktif.KayitTarihi:dd.MM.yyyy}";
@@ -195,6 +209,23 @@ namespace SimitProjesi.Forms.Sayfalar
             {
                 Tema.Hata(sahip, "Bakiye yüklenemedi:\n" + ex.Message);
             }
+        }
+
+        private void YuzKaydet()
+        {
+            var sahip = FindForm();
+            Kullanici? k = _s.Oturum.AktifKullanici;
+            if (k is null)
+            {
+                Tema.Uyari(sahip, "Önce bir üye seçin.");
+                return;
+            }
+            using (var form = new FaceIdForm(FaceIdModu.Kayit, k, _s.Yuz))
+            {
+                if (form.ShowDialog(sahip) == DialogResult.OK)
+                    Tema.Bilgi(sahip, $"{k.AdSoyad} için yüz kaydı tamamlandı.\nKiralamada yüzünüz bu kayıtla karşılaştırılacak.");
+            }
+            Yenile();
         }
 
         private void Kaydet()

@@ -23,6 +23,9 @@ namespace SimitProjesi.Services
         public OdemeServisi Odeme { get; }
         public RaporServisi Rapor { get; }
 
+        /// <summary>Üyelerin yüz kaydı (yalnızca %LOCALAPPDATA%\SimitProjesi\YuzVerisi).</summary>
+        public YuzDeposu Yuz { get; } = new();
+
         /// <summary>Veri değiştiğinde (kiralama, bırakma, bakiye...) tüm ekranların tazelenmesi için.</summary>
         public event EventHandler? VeriDegisti;
 

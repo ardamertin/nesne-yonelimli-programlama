@@ -5,15 +5,29 @@ namespace SimitProjesi.Services
 {
     public sealed class YuzKaresiEventArgs : EventArgs
     {
-        public YuzKaresiEventArgs(Bitmap kare, int yuzSayisi)
+        public YuzKaresiEventArgs(Bitmap kare, int yuzSayisi, Mat? yuz = null)
         {
             Kare = kare;
             YuzSayisi = yuzSayisi;
+            Yuz = yuz;
         }
 
         /// <summary>Alıcı bu bitmap'in sahibidir ve Dispose etmelidir.</summary>
         public Bitmap Kare { get; }
         public int YuzSayisi { get; }
+
+        /// <summary>
+        /// Karede tam bir yüz varsa gri, ölçekli yüz bölgesi (YuzDeposu.YuzKenari²); yoksa ya da
+        /// simülasyonda null. Alıcı bu Mat'in sahibidir ve Dispose etmelidir.
+        /// </summary>
+        public Mat? Yuz { get; }
+
+        /// <summary>Kare ve yüz görüntüsünü birlikte serbest bırakır (kullanılmayan olay için).</summary>
+        public void HepsiniBirak()
+        {
+            Kare.Dispose();
+            Yuz?.Dispose();
+        }
     }
 
     /// <summary>
@@ -163,6 +177,8 @@ namespace SimitProjesi.Services
                 Cv2.EqualizeHist(gri, gri);
 
                 Rect[] yuzler = model.DetectMultiScale(gri, 1.1, 5, HaarDetectionTypes.ScaleImage, new OpenCvSharp.Size(90, 90));
+                // Tanıma için yalnızca tek yüzlü karelerde yüz bölgesi (çizimden önce, gri görüntüden).
+                Mat? yuz = yuzler.Length == 1 ? YuzDeposu.YuzuHazirla(gri, yuzler[0]) : null;
                 foreach (Rect r in yuzler)
                 {
                     Cv2.Rectangle(kare, r, MorBgr, 3, LineTypes.AntiAlias);
@@ -170,7 +186,7 @@ namespace SimitProjesi.Services
                 }
 
                 Bitmap bmp = BitmapConverter.ToBitmap(kare);
-                KareYayinla(bmp, yuzler.Length);
+                KareYayinla(bmp, yuzler.Length, yuz);
             }
         }
 
@@ -186,15 +202,16 @@ namespace SimitProjesi.Services
             }
         }
 
-        private void KareYayinla(Bitmap bmp, int yuzSayisi)
+        private void KareYayinla(Bitmap bmp, int yuzSayisi, Mat? yuz = null)
         {
+            var args = new YuzKaresiEventArgs(bmp, yuzSayisi, yuz);
             var dinleyici = KareAlindi;
             if (dinleyici is null)
             {
-                bmp.Dispose();
+                args.HepsiniBirak();
                 return;
             }
-            dinleyici(this, new YuzKaresiEventArgs(bmp, yuzSayisi));
+            dinleyici(this, args);
         }
 
         public void Durdur()
