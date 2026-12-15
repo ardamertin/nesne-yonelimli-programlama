@@ -17,7 +17,7 @@ namespace SimitProjesi.Services
     public sealed class YuzDogrulayici
     {
         /// <summary>LBPH mesafe eşiği: bu değer ve altı "aynı kişi" sayılır.</summary>
-        public const double GuvenEsigi = 70.0;
+        public const double GuvenEsigi = 80.0;
 
         /// <summary>Kararın baktığı son kare sayısı (kayan pencere).</summary>
         public const int PencereBoyutu = 15;

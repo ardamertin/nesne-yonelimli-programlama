@@ -32,9 +32,9 @@ namespace SimitProjesi.Tests
         }
 
         [Fact]
-        public void Kural_sabitleri_15_karede_8_esik_70()
+        public void Kural_sabitleri_15_karede_8_esik_80()
         {
-            Assert.Equal(70.0, YuzDogrulayici.GuvenEsigi);
+            Assert.Equal(80.0, YuzDogrulayici.GuvenEsigi);
             Assert.Equal(15, YuzDogrulayici.PencereBoyutu);
             Assert.Equal(8, YuzDogrulayici.GerekliEslesme);
         }
@@ -101,7 +101,7 @@ namespace SimitProjesi.Tests
         public void Mesafe_logu_satiri_ve_dosyasi()
         {
             string satir = YuzMesafeLogu.Satir(new DateTime(2026, 12, 15, 9, 5, 7, 123), 7, 54.321, true);
-            Assert.Equal("2026-12-15 09:05:07.123;kullanici=7;mesafe=54.32;esik=70;eslesti", satir);
+            Assert.Equal("2026-12-15 09:05:07.123;kullanici=7;mesafe=54.32;esik=80;eslesti", satir);
             Assert.EndsWith(";eslesmedi", YuzMesafeLogu.Satir(DateTime.Now, 7, 99, false));
 
             string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
