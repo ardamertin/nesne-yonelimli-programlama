@@ -65,13 +65,17 @@ namespace SimitProjesi.Services
 
             _cts = new CancellationTokenSource();
             CancellationToken token = _cts.Token;
+            var hazir = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var basla = new ManualResetEventSlim(false);
 
-            bool kameraHazir = await Task.Run(KamerayiHazirla);
-            if (_disposed)
-            {
-                KaynaklariBirak();
-                return;
-            }
+            // Kamera TEK bir iş parçacığında açılır, okunur ve kapatılır. OpenCV'nin DirectShow arka ucu
+            // açarken CoInitialize, kapatırken CoUninitialize çağırır; kapatma arayüz (STA) iş parçacığında
+            // yapılırsa onun COM'u düşer ve sonradan oluşturulan WebView2 CO_E_NOTINITIALIZED verir.
+            _dongu = Task.Factory.StartNew(() => KameraIsParcacigi(token, hazir, basla),
+                CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+
+            bool kameraHazir = await hazir.Task;
+            if (_disposed) return;   // iptal edildi; iş parçacığı kaynakları kendisi bırakır
 
             if (kameraHazir)
             {
@@ -79,12 +83,31 @@ namespace SimitProjesi.Services
                 ModAciklamasi = "Canlı kamera • OpenCV yüz algılama";
             }
             ModDegisti?.Invoke(this, EventArgs.Empty);
+            basla.Set();
+        }
 
-            _dongu = Task.Run(() =>
+        private void KameraIsParcacigi(CancellationToken token, TaskCompletionSource<bool> hazir, ManualResetEventSlim basla)
+        {
+            try
             {
+                bool kameraHazir = KamerayiHazirla();
+                hazir.TrySetResult(kameraHazir);
+                basla.Wait(token);
                 if (kameraHazir) KameraDongusu(token);
                 else SimulasyonDongusu(token);
-            });
+            }
+            catch (OperationCanceledException)
+            {
+                hazir.TrySetResult(false);
+            }
+            catch (Exception ex)
+            {
+                hazir.TrySetException(ex);   // BaslatAsync'i bekleyen taraf hatayı görür, asılı kalmaz
+            }
+            finally
+            {
+                KaynaklariBirak();   // açan iş parçacığında kapat (COM sayacı dengeli kalır)
+            }
         }
 
         private bool KamerayiHazirla()
@@ -248,8 +271,7 @@ namespace SimitProjesi.Services
             if (_disposed) return;
             _disposed = true;
             KareAlindi = null;
-            Durdur();
-            KaynaklariBirak();
+            Durdur();   // kamera, açıldığı iş parçacığında (KameraIsParcacigi) kapatılır
             _cts?.Dispose();
         }
     }
