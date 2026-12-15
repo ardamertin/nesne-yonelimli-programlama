@@ -12,3 +12,11 @@ YayinPaketi/
 # Çalışma zamanı dosyaları
 Logs/
 simit_local.db
+
+# Yüz verisi (biyometrik): yalnızca %LOCALAPPDATA%\SimitProjesi\YuzVerisi altında
+# tutulur; yanlışlıkla proje klasörüne düşerse de repoya girmesin.
+YuzVerisi/
+lbph_model*.yml
+yuz_*.png
+on_islem.txt
+yuz_mesafe*.txt

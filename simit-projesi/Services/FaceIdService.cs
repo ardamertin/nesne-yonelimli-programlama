@@ -5,15 +5,29 @@ namespace SimitProjesi.Services
 {
     public sealed class YuzKaresiEventArgs : EventArgs
     {
-        public YuzKaresiEventArgs(Bitmap kare, int yuzSayisi)
+        public YuzKaresiEventArgs(Bitmap kare, int yuzSayisi, Mat? yuz = null)
         {
             Kare = kare;
             YuzSayisi = yuzSayisi;
+            Yuz = yuz;
         }
 
         /// <summary>Alıcı bu bitmap'in sahibidir ve Dispose etmelidir.</summary>
         public Bitmap Kare { get; }
         public int YuzSayisi { get; }
+
+        /// <summary>
+        /// Karede tam bir yüz varsa gri, ölçekli yüz bölgesi (YuzDeposu.YuzKenari²); yoksa ya da
+        /// simülasyonda null. Alıcı bu Mat'in sahibidir ve Dispose etmelidir.
+        /// </summary>
+        public Mat? Yuz { get; }
+
+        /// <summary>Kare ve yüz görüntüsünü birlikte serbest bırakır (kullanılmayan olay için).</summary>
+        public void HepsiniBirak()
+        {
+            Kare.Dispose();
+            Yuz?.Dispose();
+        }
     }
 
     /// <summary>
@@ -51,13 +65,17 @@ namespace SimitProjesi.Services
 
             _cts = new CancellationTokenSource();
             CancellationToken token = _cts.Token;
+            var hazir = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var basla = new ManualResetEventSlim(false);
 
-            bool kameraHazir = await Task.Run(KamerayiHazirla);
-            if (_disposed)
-            {
-                KaynaklariBirak();
-                return;
-            }
+            // Kamera TEK bir iş parçacığında açılır, okunur ve kapatılır. OpenCV'nin DirectShow arka ucu
+            // açarken CoInitialize, kapatırken CoUninitialize çağırır; kapatma arayüz (STA) iş parçacığında
+            // yapılırsa onun COM'u düşer ve sonradan oluşturulan WebView2 CO_E_NOTINITIALIZED verir.
+            _dongu = Task.Factory.StartNew(() => KameraIsParcacigi(token, hazir, basla),
+                CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+
+            bool kameraHazir = await hazir.Task;
+            if (_disposed) return;   // iptal edildi; iş parçacığı kaynakları kendisi bırakır
 
             if (kameraHazir)
             {
@@ -65,12 +83,31 @@ namespace SimitProjesi.Services
                 ModAciklamasi = "Canlı kamera • OpenCV yüz algılama";
             }
             ModDegisti?.Invoke(this, EventArgs.Empty);
+            basla.Set();
+        }
 
-            _dongu = Task.Run(() =>
+        private void KameraIsParcacigi(CancellationToken token, TaskCompletionSource<bool> hazir, ManualResetEventSlim basla)
+        {
+            try
             {
+                bool kameraHazir = KamerayiHazirla();
+                hazir.TrySetResult(kameraHazir);
+                basla.Wait(token);
                 if (kameraHazir) KameraDongusu(token);
                 else SimulasyonDongusu(token);
-            });
+            }
+            catch (OperationCanceledException)
+            {
+                hazir.TrySetResult(false);
+            }
+            catch (Exception ex)
+            {
+                hazir.TrySetException(ex);   // BaslatAsync'i bekleyen taraf hatayı görür, asılı kalmaz
+            }
+            finally
+            {
+                KaynaklariBirak();   // açan iş parçacığında kapat (COM sayacı dengeli kalır)
+            }
         }
 
         private bool KamerayiHazirla()
@@ -163,6 +200,9 @@ namespace SimitProjesi.Services
                 Cv2.EqualizeHist(gri, gri);
 
                 Rect[] yuzler = model.DetectMultiScale(gri, 1.1, 5, HaarDetectionTypes.ScaleImage, new OpenCvSharp.Size(90, 90));
+                // Tanıma için yalnızca tek yüzlü karelerde yüz bölgesi. Çizimden önce, ham kareden alınır;
+                // kayıt ve doğrulama aynı ön işlemi kullanır: YuzuHazirla (gri, 100x100, EqualizeHist).
+                Mat? yuz = yuzler.Length == 1 ? YuzDeposu.YuzuHazirla(kare, yuzler[0]) : null;
                 foreach (Rect r in yuzler)
                 {
                     Cv2.Rectangle(kare, r, MorBgr, 3, LineTypes.AntiAlias);
@@ -170,7 +210,7 @@ namespace SimitProjesi.Services
                 }
 
                 Bitmap bmp = BitmapConverter.ToBitmap(kare);
-                KareYayinla(bmp, yuzler.Length);
+                KareYayinla(bmp, yuzler.Length, yuz);
             }
         }
 
@@ -186,15 +226,16 @@ namespace SimitProjesi.Services
             }
         }
 
-        private void KareYayinla(Bitmap bmp, int yuzSayisi)
+        private void KareYayinla(Bitmap bmp, int yuzSayisi, Mat? yuz = null)
         {
+            var args = new YuzKaresiEventArgs(bmp, yuzSayisi, yuz);
             var dinleyici = KareAlindi;
             if (dinleyici is null)
             {
-                bmp.Dispose();
+                args.HepsiniBirak();
                 return;
             }
-            dinleyici(this, new YuzKaresiEventArgs(bmp, yuzSayisi));
+            dinleyici(this, args);
         }
 
         public void Durdur()
@@ -231,8 +272,7 @@ namespace SimitProjesi.Services
             if (_disposed) return;
             _disposed = true;
             KareAlindi = null;
-            Durdur();
-            KaynaklariBirak();
+            Durdur();   // kamera, açıldığı iş parçacığında (KameraIsParcacigi) kapatılır
             _cts?.Dispose();
         }
     }

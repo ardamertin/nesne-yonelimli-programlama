@@ -374,7 +374,7 @@ namespace SimitProjesi.Forms.Sayfalar
                     }
                 }
 
-                using (var faceId = new FaceIdForm(kullanici.AdSoyad, guncel.Kod))
+                using (var faceId = new FaceIdForm(FaceIdModu.Dogrulama, kullanici, _s.Yuz, guncel.Kod))
                 {
                     if (faceId.ShowDialog(sahip) != DialogResult.OK)
                     {
