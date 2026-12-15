@@ -41,6 +41,7 @@ namespace SimitProjesi.Forms
         private readonly System.Windows.Forms.Timer _animasyon = new() { Interval = 30 };
         private readonly YuzDogrulayici _dogrulayici;
         private readonly List<Mat> _kayitKareleri = new();
+        private readonly YuzMesafeLogu _mesafeLogu = new();
 
         private LBPHFaceRecognizer? _tanici;
         private bool _hazir;
@@ -178,6 +179,17 @@ namespace SimitProjesi.Forms
 
             if (_modu == FaceIdModu.Dogrulama)
             {
+                YuzKayitDurumu durum = _depo.KayitDurumu(_kullanici.Id);
+                if (durum == YuzKayitDurumu.Yok)
+                {
+                    Engelle("Önce yüzünü kaydet:\nÜye & Bakiye → Yüzümü Kaydet");
+                    return;
+                }
+                if (durum == YuzKayitDurumu.Uyumsuz)
+                {
+                    Engelle("Yüz kaydın eski sürümle yapılmış.\nLütfen yeniden kaydet: Üye & Bakiye → Yüzümü Kaydet");
+                    return;
+                }
                 try
                 {
                     _tanici = _depo.Yukle(_kullanici.Id);
@@ -188,9 +200,13 @@ namespace SimitProjesi.Forms
                 }
                 if (_tanici is null)
                 {
-                    Engelle("Önce yüzünü kaydet:\nÜye & Bakiye → Yüzümü Kaydet");
+                    Engelle("Yüz kaydı okunamadı.\nLütfen yeniden kaydet: Üye & Bakiye → Yüzümü Kaydet");
                     return;
                 }
+            }
+            else
+            {
+                _durum.Text = KayitYonergesi(0);
             }
             _hazir = true;
         }
@@ -298,7 +314,7 @@ namespace SimitProjesi.Forms
         {
             if (yuz is null)
             {
-                _durum.Text = "Yüz aranıyor…";
+                _durum.Text = "Yüz aranıyor…\n" + KayitYonergesi(_kayitKareleri.Count);
                 _durum.ForeColor = Tema.Metin;
                 return null;
             }
@@ -308,11 +324,20 @@ namespace SimitProjesi.Forms
             _kayitKareleri.Add(yuz);
             int adet = _kayitKareleri.Count;
             _ilerleme.Deger = adet * 100.0 / YuzDeposu.KayitKareSayisi;
-            _durum.Text = $"Yüz kaydediliyor… {adet}/{YuzDeposu.KayitKareSayisi}";
+            _durum.Text = $"{adet}/{YuzDeposu.KayitKareSayisi} • {KayitYonergesi(adet)}";
             _durum.ForeColor = Tema.Camgobegi;
             if (adet >= YuzDeposu.KayitKareSayisi)
                 KaydiTamamla();
             return null;
+        }
+
+        /// <summary>Farklı açı/ışık için kayıt aşamasına göre yönerge: düz → sağa → sola.</summary>
+        private static string KayitYonergesi(int adet)
+        {
+            int ucte = YuzDeposu.KayitKareSayisi / 3;
+            return adet < ucte ? "Kameraya düz bakın"
+                 : adet < 2 * ucte ? "Başını hafifçe SAĞA çevir"
+                 : "Başını hafifçe SOLA çevir";
         }
 
         private async void KaydiTamamla()
@@ -349,11 +374,13 @@ namespace SimitProjesi.Forms
             _tanici.Predict(yuz, out int etiket, out double mesafe);
             YuzKarari karar = _dogrulayici.KareIsle(etiket, mesafe);
             bool eslesti = YuzDogrulayici.Eslesir(_kullanici.Id, etiket, mesafe);
+            _mesafeLogu.Yaz(DateTime.Now, _kullanici.Id, mesafe, eslesti);
 
-            _ilerleme.Deger = _dogrulayici.ArdisikEslesme * 100.0 / YuzDogrulayici.GerekliArdisikEslesme;
+            _ilerleme.Deger = Math.Min(100, _dogrulayici.PenceredekiEslesme * 100.0 / YuzDogrulayici.GerekliEslesme);
+            string sayac = $"{_dogrulayici.PenceredekiEslesme}/{YuzDogrulayici.GerekliEslesme}";
             _durum.Text = eslesti
-                ? $"Yüz eşleşiyor, sabit durun… (mesafe {mesafe:0})"
-                : $"Kayıtlı yüzle eşleşmiyor (mesafe {mesafe:0} > {YuzDogrulayici.GuvenEsigi:0})";
+                ? $"Yüz eşleşiyor, sabit durun… {sayac} (mesafe {mesafe:0})"
+                : $"Kayıtlı yüzle eşleşmiyor {sayac} (mesafe {mesafe:0} > {YuzDogrulayici.GuvenEsigi:0})";
             _durum.ForeColor = eslesti ? Tema.Camgobegi : Tema.Kirmizi;
 
             if (karar == YuzKarari.Onaylandi)

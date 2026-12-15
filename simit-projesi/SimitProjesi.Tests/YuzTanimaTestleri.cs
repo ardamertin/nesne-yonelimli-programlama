@@ -32,37 +32,95 @@ namespace SimitProjesi.Tests
         }
 
         [Fact]
-        public void Yeterli_ardisik_eslesmede_onaylanir()
+        public void Kural_sabitleri_15_karede_8_esik_70()
+        {
+            Assert.Equal(70.0, YuzDogrulayici.GuvenEsigi);
+            Assert.Equal(15, YuzDogrulayici.PencereBoyutu);
+            Assert.Equal(8, YuzDogrulayici.GerekliEslesme);
+        }
+
+        [Fact]
+        public void Art_arda_8_eslesmede_onaylanir()
         {
             var d = new YuzDogrulayici(Uye);
-            for (int i = 1; i < YuzDogrulayici.GerekliArdisikEslesme; i++)
+            for (int i = 1; i < YuzDogrulayici.GerekliEslesme; i++)
                 Assert.Equal(YuzKarari.Bekleniyor, d.KareIsle(Uye, 40));
             Assert.Equal(YuzKarari.Onaylandi, d.KareIsle(Uye, 40));
         }
 
         [Fact]
-        public void Eslesmeyen_kare_ardisik_sayaci_sifirlar()
+        public void Aralikli_eslesmeler_de_onaylanir_art_arda_sart_yok()
+        {
+            // eşleşen / eşleşmeyen sırayla: 15 karede 8 eşleşme → 15. karede onay
+            var d = new YuzDogrulayici(Uye);
+            YuzKarari karar = YuzKarari.Bekleniyor;
+            for (int i = 0; i < YuzDogrulayici.PencereBoyutu; i++)
+                karar = d.KareIsle(Uye, i % 2 == 0 ? 40 : 120);
+            Assert.Equal(8, d.PenceredekiEslesme);
+            Assert.Equal(YuzKarari.Onaylandi, karar);
+        }
+
+        [Fact]
+        public void Pencerede_7_eslesme_onay_icin_yetmez()
         {
             var d = new YuzDogrulayici(Uye);
-            for (int i = 1; i < YuzDogrulayici.GerekliArdisikEslesme; i++) d.KareIsle(Uye, 40);
-            d.KareIsle(Uye, 120);
-            Assert.Equal(0, d.ArdisikEslesme);
+            for (int i = 0; i < 7; i++) d.KareIsle(Uye, 40);
+            for (int i = 0; i < 8; i++) d.KareIsle(Uye, 120);
+            Assert.Equal(7, d.PenceredekiEslesme);
             Assert.Equal(YuzKarari.Bekleniyor, d.Karar);
+        }
+
+        [Fact]
+        public void Pencereden_cikan_eski_eslesmeler_sayilmaz()
+        {
+            var d = new YuzDogrulayici(Uye);
+            for (int i = 0; i < 7; i++) d.KareIsle(Uye, 40);     // 7 eşleşme
+            for (int i = 0; i < 15; i++) d.KareIsle(Uye, 120);   // pencereyi tamamen doldurur
+            Assert.Equal(0, d.PenceredekiEslesme);
+            Assert.Equal(YuzKarari.Bekleniyor, d.Karar);
+            Assert.Equal(22, d.IslenenKare);
         }
 
         [Fact]
         public void Baska_kisi_red_sinirinda_reddedilir_ve_karar_kalicidir()
         {
             var d = new YuzDogrulayici(Uye);
-            for (int i = 1; i < YuzDogrulayici.RedSiniri; i++)
+            for (int i = 1; i < YuzDogrulayici.RedKareSayisi; i++)
                 Assert.Equal(YuzKarari.Bekleniyor, d.KareIsle(Uye, 110));
             Assert.Equal(YuzKarari.Reddedildi, d.KareIsle(Uye, 110));
 
             // Reddedildikten sonra eşleşen kareler kararı değiştirmez; yalnızca Sifirla değiştirir.
-            for (int i = 0; i < YuzDogrulayici.GerekliArdisikEslesme; i++)
+            for (int i = 0; i < YuzDogrulayici.GerekliEslesme; i++)
                 Assert.Equal(YuzKarari.Reddedildi, d.KareIsle(Uye, 10));
             d.Sifirla();
             Assert.Equal(YuzKarari.Bekleniyor, d.Karar);
+            Assert.Equal(0, d.IslenenKare);
+        }
+
+        [Fact]
+        public void Mesafe_logu_satiri_ve_dosyasi()
+        {
+            string satir = YuzMesafeLogu.Satir(new DateTime(2026, 12, 15, 9, 5, 7, 123), 7, 54.321, true);
+            Assert.Equal("2026-12-15 09:05:07.123;kullanici=7;mesafe=54.32;esik=70;eslesti", satir);
+            Assert.EndsWith(";eslesmedi", YuzMesafeLogu.Satir(DateTime.Now, 7, 99, false));
+
+            string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            Assert.Equal(Path.Combine(localAppData, "SimitProjesi", "Logs", "yuz_mesafe.txt"), YuzMesafeLogu.VarsayilanYol);
+
+            string gecici = Path.Combine(Path.GetTempPath(), "simit_mesafe_" + Guid.NewGuid().ToString("N"), "yuz_mesafe.txt");
+            try
+            {
+                var log = new YuzMesafeLogu(gecici);
+                Assert.True(log.Yaz(DateTime.Now, 7, 42, true));
+                Assert.True(log.Yaz(DateTime.Now, 7, 88, false));
+                string[] satirlar = File.ReadAllLines(gecici);
+                Assert.Equal(2, satirlar.Length);
+                Assert.Contains("mesafe=42.00", satirlar[0]);
+            }
+            finally
+            {
+                Directory.Delete(Path.GetDirectoryName(gecici)!, recursive: true);
+            }
         }
 
         [Fact]
@@ -140,6 +198,85 @@ namespace SimitProjesi.Tests
 
             depo.Sil(5);
             Assert.False(depo.KayitVarMi(5));
+        }
+
+        [Fact]
+        public void Surum_dosyasi_olmayan_eski_model_uyumsuz_sayilir_ve_yuklenmez()
+        {
+            var depo = new YuzDeposu(_kok);
+            Assert.Equal(YuzKayitDurumu.Yok, depo.KayitDurumu(5));
+
+            // Önceki sürümün bıraktığı gibi: model var, ön işlem sürüm dosyası yok.
+            Directory.CreateDirectory(depo.KullaniciKlasoru(5));
+            File.WriteAllText(depo.ModelYolu(5), "%YAML:1.0\n");
+            Assert.Equal(YuzKayitDurumu.Uyumsuz, depo.KayitDurumu(5));
+            Assert.False(depo.KayitVarMi(5));
+            Assert.Null(depo.Yukle(5));
+
+            // Farklı ön işlem sürümü de uyumsuz.
+            File.WriteAllText(Path.Combine(depo.KullaniciKlasoru(5), "on_islem.txt"), "v1;eski");
+            Assert.Equal(YuzKayitDurumu.Uyumsuz, depo.KayitDurumu(5));
+        }
+
+        [Fact]
+        public void Yeniden_kayit_uyumsuz_kaydi_gecerli_yapar()
+        {
+            var depo = new YuzDeposu(_kok);
+            Directory.CreateDirectory(depo.KullaniciKlasoru(5));
+            File.WriteAllText(depo.ModelYolu(5), "%YAML:1.0\n");
+            var kareler = Kareler(YuzDeposu.KayitKareSayisi, desen: true);
+            try
+            {
+                depo.Kaydet(5, kareler);
+            }
+            finally
+            {
+                foreach (Mat m in kareler) m.Dispose();
+            }
+            Assert.Equal(YuzKayitDurumu.Gecerli, depo.KayitDurumu(5));
+            Assert.Equal(30, YuzDeposu.KayitKareSayisi);
+        }
+
+        [Fact]
+        public void On_islem_gri_100x100_ve_histogram_esitlenmis()
+        {
+            // Renkli, düşük kontrastlı (90-110 arası) bir kare: çıktı gri, 100x100 ve tam aralığa yayılmış olmalı.
+            using var kaynak = new Mat(240, 320, MatType.CV_8UC1);
+            var bayt = new byte[240 * 320];
+            var rnd = new Random(3);
+            for (int i = 0; i < bayt.Length; i++) bayt[i] = (byte)rnd.Next(90, 111);
+            kaynak.SetArray(bayt);
+            using var renkli = new Mat();
+            Cv2.CvtColor(kaynak, renkli, ColorConversionCodes.GRAY2BGR);
+
+            using Mat yuz = YuzDeposu.YuzuHazirla(renkli, new Rect(50, 40, 160, 160));
+            Assert.Equal(1, yuz.Channels());
+            Assert.Equal(YuzDeposu.YuzKenari, yuz.Width);
+            Assert.Equal(YuzDeposu.YuzKenari, yuz.Height);
+            Cv2.MinMaxLoc(yuz, out double enAz, out double enCok);
+            Assert.True(enAz < 20 && enCok > 235, $"EqualizeHist sonrası aralık {enAz}-{enCok}");
+
+            // Aynı gri girdi → kayıt ve doğrulamada aynı çıktı (aynı fonksiyon).
+            using var gri = new Mat();
+            Cv2.CvtColor(renkli, gri, ColorConversionCodes.BGR2GRAY);
+            using Mat yuz2 = YuzDeposu.YuzuHazirla(gri, new Rect(50, 40, 160, 160));
+            Assert.Equal(0, Cv2.Norm(yuz, yuz2, NormTypes.L1));
+        }
+
+        [Fact]
+        public void Hazirlanmamis_kare_ile_kayit_reddedilir()
+        {
+            var depo = new YuzDeposu(_kok);
+            var kareler = Enumerable.Range(0, YuzDeposu.KayitKareSayisi)
+                .Select(_ => new Mat(120, 120, MatType.CV_8UC1, new Scalar(128))).ToList();
+            try
+            {
+                Assert.Throws<ArgumentException>(() => depo.Kaydet(5, kareler));
+            }
+            finally
+            {
+                foreach (Mat m in kareler) m.Dispose();
+            }
         }
 
         private static List<Mat> Kareler(int adet, bool desen) =>

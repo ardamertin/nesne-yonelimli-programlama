@@ -166,9 +166,12 @@ namespace SimitProjesi.Forms.Sayfalar
                     return;
                 }
 
-                bool yuzVar = _s.Yuz.KayitVarMi(aktif.Id);
-                _yuzDurumu.Text = yuzVar ? "✓ Yüz kayıtlı" : "Yüz kaydı yok";
-                _yuzDurumu.ForeColor = yuzVar ? Tema.Camgobegi : Tema.MetinSoluk;
+                (_yuzDurumu.Text, _yuzDurumu.ForeColor) = _s.Yuz.KayitDurumu(aktif.Id) switch
+                {
+                    YuzKayitDurumu.Gecerli => ("✓ Yüz kayıtlı", Tema.Camgobegi),
+                    YuzKayitDurumu.Uyumsuz => ("Eski kayıt — yeniden kaydedin", Tema.Kirmizi),
+                    _ => ("Yüz kaydı yok", Tema.MetinSoluk)
+                };
 
                 _adSoyad.Text = aktif.AdSoyad;
                 _iletisim.Text = $"{aktif.Email}  •  {aktif.Telefon ?? "telefon yok"}  •  üye: {aktif.KayitTarihi:dd.MM.yyyy}";

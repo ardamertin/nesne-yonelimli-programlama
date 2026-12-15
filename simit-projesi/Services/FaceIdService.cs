@@ -200,8 +200,9 @@ namespace SimitProjesi.Services
                 Cv2.EqualizeHist(gri, gri);
 
                 Rect[] yuzler = model.DetectMultiScale(gri, 1.1, 5, HaarDetectionTypes.ScaleImage, new OpenCvSharp.Size(90, 90));
-                // Tanıma için yalnızca tek yüzlü karelerde yüz bölgesi (çizimden önce, gri görüntüden).
-                Mat? yuz = yuzler.Length == 1 ? YuzDeposu.YuzuHazirla(gri, yuzler[0]) : null;
+                // Tanıma için yalnızca tek yüzlü karelerde yüz bölgesi. Çizimden önce, ham kareden alınır;
+                // kayıt ve doğrulama aynı ön işlemi kullanır: YuzuHazirla (gri, 100x100, EqualizeHist).
+                Mat? yuz = yuzler.Length == 1 ? YuzDeposu.YuzuHazirla(kare, yuzler[0]) : null;
                 foreach (Rect r in yuzler)
                 {
                     Cv2.Rectangle(kare, r, MorBgr, 3, LineTypes.AntiAlias);
