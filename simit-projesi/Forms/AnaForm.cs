@@ -56,7 +56,7 @@ namespace SimitProjesi.Forms
                     kiralama.TelefondanKirala(kod);
                 });
             };
-            _filo = new FiloYonetimiSayfasi(_s, _admin);
+            _filo = new FiloYonetimiSayfasi(_s, _admin, _telefon);
 
             // Dock sırası: önce Fill, sonra Left.
             Controls.Add(AnaAlan());

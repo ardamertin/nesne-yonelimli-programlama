@@ -29,10 +29,13 @@ namespace SimitProjesi.Forms.Sayfalar
             WrapContents = true
         };
 
-        public FiloYonetimiSayfasi(UygulamaServisleri servisler, AdminServisi admin)
+        private readonly TelefonSunucusu? _telefon;
+
+        public FiloYonetimiSayfasi(UygulamaServisleri servisler, AdminServisi admin, TelefonSunucusu? telefon = null)
         {
             _s = servisler;
             _admin = admin;
+            _telefon = telefon;
             BackColor = Tema.Arkaplan;
             Dock = DockStyle.Fill;
 
@@ -56,9 +59,17 @@ namespace SimitProjesi.Forms.Sayfalar
                 _admin.CikisYap();
                 CikisYapildi?.Invoke(this, EventArgs.Empty);
             };
+            var qrOlustur = Tema.IkincilButon("▣  QR'ları Oluştur", 170, 30);
+            qrOlustur.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            qrOlustur.Click += (_, _) => QrlariOlustur();
             baslik.Controls.Add(baslikMetni);
             baslik.Controls.Add(cikis);
-            baslik.Resize += (_, _) => cikis.Location = new Point(baslik.Width - cikis.Width - 14, 0);
+            baslik.Controls.Add(qrOlustur);
+            baslik.Resize += (_, _) =>
+            {
+                cikis.Location = new Point(baslik.Width - cikis.Width - 14, 0);
+                qrOlustur.Location = new Point(cikis.Left - qrOlustur.Width - 10, 0);
+            };
             duzen.Controls.Add(baslik, 0, 1);
             duzen.SetColumnSpan(baslik, 2);
 
@@ -225,6 +236,35 @@ namespace SimitProjesi.Forms.Sayfalar
             if (mod == Tarife.Mod) return;
             Tarife.Mod = mod;   // Tarife.Degisti → AnaForm tüm ekranları ve haritayı tazeler.
             TarifeGoster();
+        }
+
+        /// <summary>Basılı QR paketi: her araç için PNG + tek yazdırılabilir HTML → Belgelerim\SimitQR.</summary>
+        private void QrlariOlustur()
+        {
+            var sahip = FindForm();
+            string? ip = TelefonSunucusu.YerelIpBul();
+            if (ip is null)
+            {
+                Tema.Uyari(sahip, "Bilgisayarın yerel IP adresi bulunamadı.\n\nWi-Fi'ye bağlanıp tekrar deneyin. " +
+                                  "QR'lar oluşturulmadı; simüle QR akışı (detay kartı) çalışmaya devam eder.");
+                return;
+            }
+            try
+            {
+                QrPaketiSonucu sonuc = QrPaketiServisi.Olustur(_s.Db.TasitlariGetir(), ip, QrPaketiServisi.VarsayilanKlasor());
+                string sunucu = _telefon is { Calisiyor: true }
+                    ? $"Telefon sunucusu çalışıyor (port {QrKodServisi.TelefonPortu})."
+                    : "⚠ Telefon sunucusu şu an çalışmıyor; QR'lar okutulduğunda sayfa açılmaz.";
+                Tema.Bilgi(sahip, $"▣ {sonuc.PngYollari.Count} araç için QR oluşturuldu.\n\n" +
+                                  $"Adres: http://{ip}:{QrKodServisi.TelefonPortu}\nKlasör: {sonuc.Klasor}\n" +
+                                  $"Yazdırmak için: {QrPaketiServisi.HtmlDosyaAdi}\n\n{sunucu}\n" +
+                                  "Telefon bilgisayarla aynı Wi-Fi'de olmalı. IP değişirse yeniden üretin.");
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(sonuc.Klasor) { UseShellExecute = true });
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or DbException or System.ComponentModel.Win32Exception)
+            {
+                Tema.Hata(sahip, "QR'lar oluşturulamadı:\n" + ex.Message);
+            }
         }
 
         private void SahaSarj()
