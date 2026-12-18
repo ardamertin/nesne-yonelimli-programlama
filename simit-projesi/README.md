@@ -100,6 +100,7 @@ SimitProjesi/
 ├── Models/      Saf domain sınıfları (Tasit hiyerarşisi, Para, Sure, Yolculuk, Tarife, Kullanici, Istasyon)
 ├── Data/        VeriTabani.cs — yalnızca parametreli SQL; aynı kod SQL Server ve SQLite ile çalışır
 ├── Services/    İş kuralları: Kiralama, Odeme, Rapor, Oturum, Geofence, QR, Face ID, Admin, VeritabaniKurulum
+│   └── TelefonSunucusu.cs  Telefon QR sunucusu (Kestrel, port 5080)
 ├── Forms/       WinForms arayüzü (AnaForm, FaceIdForm, QrTaramaForm, AdminGirisForm, Tema)
 │   ├── Sayfalar/    Sidebar sayfaları (ISayfa arayüzünü uygular)
 │   └── Kontroller/  Özel kontroller (SidebarButon, IstatistikKarti, AracDetayKarti, HaritaGorunumu …)
@@ -123,4 +124,4 @@ SimitProjesi/
 
 ## Teknolojiler
 
-C# WinForms (.NET 8) · Microsoft.Data.SqlClient · Microsoft.Data.Sqlite · OpenCvSharp4 · QRCoder · Microsoft.Web.WebView2 · Leaflet.js 1.9.4
+C# WinForms (.NET 8) · ASP.NET Core (Kestrel) · Microsoft.Data.SqlClient · Microsoft.Data.Sqlite · OpenCvSharp4 · QRCoder · Microsoft.Web.WebView2 · Leaflet.js 1.9.4
