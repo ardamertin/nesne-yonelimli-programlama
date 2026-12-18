@@ -21,6 +21,7 @@ namespace SimitProjesi.Forms
         private readonly Label _uyeBakiye = Tema.Etiket("", Tema.Kucuk, Tema.Camgobegi);
         private readonly Label _veritabani = Tema.Etiket("", Tema.Kucuk, Tema.MetinSoluk);
         private readonly AdminServisi _admin = new();
+        private readonly TelefonSunucusu _telefon;
         private FiloYonetimiSayfasi? _filo;
         private UserControl? _aktifSayfa;
 
@@ -41,7 +42,21 @@ namespace SimitProjesi.Forms
             var aktif = new AktifYolculukSayfasi(_s);
             var bakim = new BakimRaporSayfasi(_s);
             var uye = new UyeBakiyeSayfasi(_s);
-            _filo = new FiloYonetimiSayfasi(_s, _admin);
+
+            // Basılı QR → telefon → bu pencerede aynı kiralama akışı (yalnızca simüle QR adımı atlanır).
+            _telefon = new TelefonSunucusu(kod => _s.Db.TasitlariGetir().FirstOrDefault(t => t.Kod == kod), Tema.WebPaleti());
+            _telefon.KiralamaIstendi += (_, kod) =>
+            {
+                if (IsDisposed || !IsHandleCreated) return;
+                BeginInvoke(() =>
+                {
+                    if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
+                    Activate();
+                    Goster(kiralama);
+                    kiralama.TelefondanKirala(kod);
+                });
+            };
+            _filo = new FiloYonetimiSayfasi(_s, _admin, _telefon);
 
             // Dock sırası: önce Fill, sonra Left.
             Controls.Add(AnaAlan());
@@ -76,6 +91,20 @@ namespace SimitProjesi.Forms
                 Tema.Hata(this, "Üyeler yüklenemedi:\n" + ex.Message);
             }
             Goster(_menu[0].Sayfa);
+            TelefonSunucusunuBaslat();
+        }
+
+        /// <summary>Port meşgulse veya izin yoksa uygulama sessizce yalnızca masaüstü akışıyla devam eder.</summary>
+        private async void TelefonSunucusunuBaslat()
+        {
+            try
+            {
+                await _telefon.BaslatAsync();
+            }
+            catch (Exception ex) when (ex is IOException or System.Net.Sockets.SocketException or InvalidOperationException)
+            {
+                System.Diagnostics.Debug.WriteLine("Telefon sunucusu başlatılamadı: " + ex.Message);
+            }
         }
 
         private Control Sidebar((string Ikon, string Metin, UserControl Sayfa)[] ogeler)
@@ -165,6 +194,9 @@ namespace SimitProjesi.Forms
         protected override void OnFormClosed(FormClosedEventArgs e)
         {
             Tarife.Degisti -= TarifeDegisti;
+            // Sunucu yalnızca uygulama açıkken çalışır.
+            try { _telefon.DurdurAsync().Wait(TimeSpan.FromSeconds(3)); }
+            catch (AggregateException ex) { System.Diagnostics.Debug.WriteLine(ex); }
             base.OnFormClosed(e);
         }
 

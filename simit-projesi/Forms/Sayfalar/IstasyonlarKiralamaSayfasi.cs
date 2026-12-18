@@ -346,7 +346,46 @@ namespace SimitProjesi.Forms.Sayfalar
 
         // ===================== KİRALAMA =====================
 
-        private void Kirala(Tasit tasit)
+        /// <summary>
+        /// Telefondan basılı QR ile gelen istek (UI iş parçacığında çağrılır). Aynı kiralama akışı çalışır;
+        /// QR telefonda zaten okunduğu için yalnızca simüle QR adımı atlanır (iş kuralları ve Face ID aynı).
+        /// </summary>
+        public void TelefondanKirala(string aracKodu)
+        {
+            if (_kiralamaSuruyor) return;   // açık bir kiralama penceresi varken ikinci istek yok sayılır
+            try
+            {
+                Tasit? tasit = _s.Db.TasitlariGetir().FirstOrDefault(t => t.Kod == aracKodu);
+                if (tasit is null)
+                {
+                    Tema.Uyari(FindForm(), $"{aracKodu} kodlu araç bulunamadı.");
+                    return;
+                }
+                Kirala(tasit, qrTelefondaOkundu: true);
+            }
+            catch (DbException ex)
+            {
+                Tema.Hata(FindForm(), "Veritabanı hatası:\n" + ex.Message);
+            }
+        }
+
+        private bool _kiralamaSuruyor;
+
+        private void Kirala(Tasit tasit, bool qrTelefondaOkundu = false)
+        {
+            if (_kiralamaSuruyor) return;
+            _kiralamaSuruyor = true;
+            try
+            {
+                KiralamaAkisi(tasit, qrTelefondaOkundu);
+            }
+            finally
+            {
+                _kiralamaSuruyor = false;
+            }
+        }
+
+        private void KiralamaAkisi(Tasit tasit, bool qrTelefondaOkundu)
         {
             var sahip = FindForm();
             Kullanici? kullanici = _s.Oturum.AktifKullanici;
@@ -360,19 +399,8 @@ namespace SimitProjesi.Forms.Sayfalar
             {
                 Tasit guncel = _s.Kiralama.KiralamaKontrol(kullanici, tasit);
 
-                // Çift doğrulama — 1) aracın dinamik QR kodu, 2) Face ID
-                bool kartta = _detayKarti.Tasit?.Kod == guncel.Kod && _detayKarti.GuncelQr is not null;
-                DinamikQr qr = kartta ? _detayKarti.GuncelQr! : QrKodServisi.Uret(guncel.Kod, DateTime.Now);
-                Bitmap qrGorseli = (kartta ? _detayKarti.QrGoruntusuKopyala() : null)
-                                   ?? QrKodServisi.Gorsel(qr.Icerik, Tema.Arkaplan, Color.White);
-                using (var qrTarama = new QrTaramaForm(guncel.Kod, qr, qrGorseli))
-                {
-                    if (qrTarama.ShowDialog(sahip) != DialogResult.OK)
-                    {
-                        Tema.Uyari(sahip, "QR kod doğrulaması tamamlanmadı. Kiralama iptal edildi.");
-                        return;
-                    }
-                }
+                // Çift doğrulama — 1) aracın dinamik QR kodu (telefonda okunduysa atlanır), 2) Face ID
+                if (!qrTelefondaOkundu && !SimuleQrDogrula(guncel, sahip)) return;
 
                 using (var faceId = new FaceIdForm(FaceIdModu.Dogrulama, kullanici, _s.Yuz, guncel.Kod))
                 {
@@ -408,6 +436,19 @@ namespace SimitProjesi.Forms.Sayfalar
             {
                 Tema.Hata(sahip, "Veritabanı hatası:\n" + ex.Message);
             }
+        }
+
+        /// <summary>Yedek akış: detay kartındaki dinamik QR, OpenCV ile çözülerek (veya simülasyonla) doğrulanır.</summary>
+        private bool SimuleQrDogrula(Tasit guncel, Form? sahip)
+        {
+            bool kartta = _detayKarti.Tasit?.Kod == guncel.Kod && _detayKarti.GuncelQr is not null;
+            DinamikQr qr = kartta ? _detayKarti.GuncelQr! : QrKodServisi.Uret(guncel.Kod, DateTime.Now);
+            Bitmap qrGorseli = (kartta ? _detayKarti.QrGoruntusuKopyala() : null)
+                               ?? QrKodServisi.Gorsel(qr.Icerik, Tema.Arkaplan, Color.White);
+            using var qrTarama = new QrTaramaForm(guncel.Kod, qr, qrGorseli);
+            if (qrTarama.ShowDialog(sahip) == DialogResult.OK) return true;
+            Tema.Uyari(sahip, "QR kod doğrulaması tamamlanmadı. Kiralama iptal edildi.");
+            return false;
         }
     }
 }
