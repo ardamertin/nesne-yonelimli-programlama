@@ -43,6 +43,38 @@ namespace SimitProjesi.Services
             return new DinamikQr(aracKodu, icerik, bitis);
         }
 
+        // ---------- Kalıcı (basılı) QR: telefon kamerasıyla okunur ----------
+
+        /// <summary>Telefon sunucusunun portu (<see cref="TelefonSunucusu"/>).</summary>
+        public const int TelefonPortu = 5080;
+
+        /// <summary>
+        /// Basılı QR için zamansız imza: HMAC-SHA256(araç kodu), aynı uygulama anahtarıyla.
+        /// Zaman penceresi yoktur; etiket araca yapıştırılıp süresiz kullanılabilir.
+        /// </summary>
+        public static string KaliciImza(string aracKodu)
+        {
+            if (string.IsNullOrWhiteSpace(aracKodu)) throw new ArgumentException("Araç kodu boş olamaz.", nameof(aracKodu));
+            byte[] h = HMACSHA256.HashData(Anahtar, Encoding.UTF8.GetBytes(aracKodu));
+            return Convert.ToHexString(h, 0, 8);
+        }
+
+        /// <summary>Kalıcı imzayı sabit sürede karşılaştırır (büyük/küçük harf duyarsız).</summary>
+        public static bool KaliciImzaDogrula(string? aracKodu, string? imza)
+        {
+            if (string.IsNullOrWhiteSpace(aracKodu) || string.IsNullOrWhiteSpace(imza)) return false;
+            return CryptographicOperations.FixedTimeEquals(
+                Encoding.ASCII.GetBytes(imza.Trim().ToUpperInvariant()),
+                Encoding.ASCII.GetBytes(KaliciImza(aracKodu)));
+        }
+
+        /// <summary>Basılı QR'ın içeriği: <c>http://&lt;yerel IP&gt;:5080/a/&lt;kod&gt;?s=&lt;imza&gt;</c>.</summary>
+        public static string TelefonUrl(string ip, string aracKodu, int port = TelefonPortu)
+        {
+            if (string.IsNullOrWhiteSpace(ip)) throw new ArgumentException("IP adresi boş olamaz.", nameof(ip));
+            return $"http://{ip.Trim()}:{port}/a/{Uri.EscapeDataString(aracKodu)}?s={KaliciImza(aracKodu)}";
+        }
+
         /// <summary>QR görseli (koyu modüller, açık zemin; okunabilirlik için yüksek kontrast).</summary>
         public static Bitmap Gorsel(string icerik, Color koyu, Color acik, int modulPiksel = 8)
         {
