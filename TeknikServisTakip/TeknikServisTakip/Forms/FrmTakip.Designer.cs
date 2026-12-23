@@ -188,7 +188,7 @@ namespace TeknikServisTakip.Forms
             // 
             // colAriza
             // 
-            colAriza.FillWeight = 170F;
+            colAriza.FillWeight = 150F;
             colAriza.HeaderText = "Arıza";
             colAriza.Name = "colAriza";
             colAriza.ReadOnly = true;
@@ -203,7 +203,7 @@ namespace TeknikServisTakip.Forms
             // colTarih
             // 
             colTarih.DefaultCellStyle.Format = "dd.MM.yyyy";
-            colTarih.FillWeight = 75F;
+            colTarih.FillWeight = 95F;
             colTarih.HeaderText = "Teslim Tarihi";
             colTarih.Name = "colTarih";
             colTarih.ReadOnly = true;

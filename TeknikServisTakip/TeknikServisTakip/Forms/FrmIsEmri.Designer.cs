@@ -249,7 +249,7 @@ namespace TeknikServisTakip.Forms
             lblIsletimSistemi.Location = new Point(16, 167);
             lblIsletimSistemi.Name = "lblIsletimSistemi";
             lblIsletimSistemi.TabIndex = 14;
-            lblIsletimSistemi.Text = "İşletim sist.:";
+            lblIsletimSistemi.Text = "İşletim sistemi:";
             // 
             // txtIsletimSistemi
             // 
