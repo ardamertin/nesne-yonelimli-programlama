@@ -1,0 +1,621 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simit Harita</title>
+<link rel="stylesheet" href="leaflet/leaflet.css">
+<script src="leaflet/leaflet.js"></script>
+<style>
+  /* Renkler C# tarafından (Forms/Tema.cs) CSS değişkeni olarak aktarılır. */
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--arkaplan); font-family: "Segoe UI", sans-serif; }
+  body { opacity: 0; transition: opacity .25s; }
+  body.hazir { opacity: 1; }
+  #harita { position: absolute; inset: 0; background: var(--arkaplan); }
+  .altlik { filter: brightness(.62) sepia(.5) hue-rotate(185deg) saturate(2.2) contrast(1.15); }
+  .etiketler { filter: brightness(1.05) sepia(.25) hue-rotate(190deg) saturate(1.5); opacity: .85; }
+
+  /* ---- Yüzen filtre hapları ---- */
+  #filtreler {
+    position: absolute; top: 16px; left: 16px; z-index: 1000;
+    display: flex; gap: 6px; padding: 6px;
+    background: color-mix(in srgb, var(--kart) 88%, transparent);
+    border: 1px solid var(--cizgi); border-radius: 999px;
+    backdrop-filter: blur(6px); box-shadow: 0 8px 24px rgba(0,0,0,.45);
+  }
+  .hap {
+    display: flex; align-items: center; gap: 7px;
+    border: 1px solid transparent; border-radius: 999px; background: transparent;
+    color: var(--metinSoluk); font: 600 13px "Segoe UI", sans-serif;
+    padding: 7px 14px; cursor: pointer; transition: background .15s, color .15s, border-color .15s;
+  }
+  .hap:hover { color: var(--metin); background: var(--kartAcik); }
+  .hap.aktif { color: #fff; background: var(--mor); border-color: var(--morAcik); box-shadow: 0 0 14px color-mix(in srgb, var(--mor) 60%, transparent); }
+  .hap .nokta { width: 9px; height: 9px; border-radius: 50%; }
+  .hap .sayi { font-weight: 400; opacity: .75; }
+  .nokta.n-Tumu { background: linear-gradient(135deg, var(--mor), var(--camgobegi)); }
+  .nokta.n-Scooter { background: var(--mor); }
+  .nokta.n-ElektrikliBisiklet { background: var(--camgobegi); }
+  .nokta.n-Bisiklet { background: var(--arkaplan); border: 2px solid var(--camgobegi); box-sizing: border-box; }
+
+  /* ---- İstasyon merkezi ---- */
+  .istasyon-kap { background: none; border: 0; }
+  .istasyon {
+    width: 14px; height: 14px; border-radius: 50%; box-sizing: border-box;
+    background: var(--arkaplan); border: 3px solid var(--camgobegi);
+    box-shadow: 0 0 0 5px color-mix(in srgb, var(--camgobegi) 18%, transparent), 0 0 16px var(--camgobegi);
+  }
+
+  /* ---- Araç pinleri ---- */
+  .pin-kap { background: none; border: 0; }
+  .pin { position: relative; width: 34px; height: 34px; cursor: pointer; }
+  .kol {
+    position: absolute; left: 17px; top: 17px; height: 1px; transform-origin: 0 50%;
+    background: linear-gradient(90deg, color-mix(in srgb, var(--camgobegi) 70%, transparent), transparent);
+    pointer-events: none;
+  }
+  .rozet {
+    position: absolute; inset: 0; border-radius: 50%; box-sizing: border-box;
+    display: grid; place-items: center; transition: transform .15s, box-shadow .15s;
+  }
+  .rozet svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .t-Scooter .rozet { background: var(--mor); color: #fff; border: 2px solid var(--morAcik); box-shadow: 0 0 12px color-mix(in srgb, var(--mor) 75%, transparent); }
+  .t-ElektrikliBisiklet .rozet { background: var(--camgobegi); color: var(--arkaplan); border: 2px solid var(--metin); box-shadow: 0 0 12px color-mix(in srgb, var(--camgobegi) 65%, transparent); }
+  .t-Bisiklet .rozet { background: var(--kart); color: var(--camgobegi); border: 2px solid var(--mor); box-shadow: 0 0 10px color-mix(in srgb, var(--mor) 55%, transparent); }
+  .simsek {
+    position: absolute; right: -3px; top: -3px; width: 14px; height: 14px; border-radius: 50%;
+    background: var(--arkaplan); border: 1.5px solid var(--camgobegi); display: grid; place-items: center;
+  }
+  .simsek svg { width: 8px; height: 8px; fill: var(--camgobegi); stroke: none; }
+  .pil {
+    position: absolute; left: 50%; top: 31px; transform: translateX(-50%);
+    font: 700 10px "Segoe UI", sans-serif; color: var(--metin);
+    background: var(--arkaplan); border: 1px solid var(--cizgi); border-radius: 6px; padding: 0 4px; white-space: nowrap;
+  }
+  .pin:hover .rozet { transform: scale(1.12); }
+  .pin.kritik .rozet { border-color: var(--kirmizi); box-shadow: 0 0 12px var(--kirmizi); }
+  .pin.kritik .pil { color: var(--kirmizi); border-color: var(--kirmizi); }
+  .pin.pasif { opacity: .42; filter: saturate(.3); }
+  .kume {
+    width: 46px; height: 46px; border-radius: 50%; box-sizing: border-box; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1;
+    background: var(--kart); color: var(--metin);
+    border: 2.5px solid var(--mor);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--camgobegi) 22%, transparent), 0 0 18px var(--mor);
+    transition: transform .15s;
+  }
+  .kume:hover { transform: scale(1.1); }
+  .kume b { font-size: 16px; color: var(--camgobegi); }
+  .kume span { font-size: 8.5px; color: var(--metinSoluk); margin-top: 2px; }
+  .pin.kucuk { transform: scale(.74); }
+  .pin.kucuk .pil, .pin.kucuk .simsek { display: none; }
+  .pin.secili .rozet { transform: scale(1.32); box-shadow: 0 0 0 4px color-mix(in srgb, var(--mor) 45%, transparent), 0 0 22px var(--mor); }
+
+  /* ---- Tarife rozeti ---- */
+  #tarife {
+    position: absolute; top: 16px; right: 16px; z-index: 1000; display: none;
+    padding: 9px 14px; border-radius: 999px; font: 700 12.5px "Segoe UI", sans-serif;
+    background: color-mix(in srgb, var(--kart) 90%, transparent); color: var(--metin);
+    border: 1px solid var(--cizgi); box-shadow: 0 8px 24px rgba(0,0,0,.45);
+  }
+  #tarife.yuksek { color: #fff; background: var(--mor); border-color: var(--morAcik); box-shadow: 0 0 16px color-mix(in srgb, var(--mor) 65%, transparent); }
+  #tarife.indirim { color: var(--arkaplan); background: var(--camgobegi); border-color: var(--metin); }
+  #tarife span { font-weight: 400; opacity: .85; margin-left: 6px; }
+
+  /* ---- Yasaklı bölgeler (geofence) ---- */
+  .bolge { transition: fill-opacity .3s; }
+  .bolge.aktif { animation: bolgeNabiz 1s ease-in-out infinite; }
+  @keyframes bolgeNabiz { 50% { fill-opacity: .7; } }
+  .bolge-etiket { background: none; border: 0; }
+  .bolge-etiket div {
+    transform: translate(-50%, -50%); white-space: nowrap; font: 700 10.5px "Segoe UI", sans-serif;
+    color: #fff; background: color-mix(in srgb, var(--kirmizi) 85%, transparent);
+    padding: 2px 8px; border-radius: 999px; box-shadow: 0 0 10px var(--kirmizi); pointer-events: none;
+  }
+
+  /* ---- Sürüş modu ---- */
+  body.surus-modu #filtreler { display: none; }
+  #hud, #simKontrol, #alarm { display: none; }
+  body.surus-modu #hud, body.surus-modu #simKontrol { display: flex; }
+  #hud {
+    position: absolute; top: 16px; left: 16px; z-index: 1000; gap: 18px; align-items: center;
+    padding: 12px 20px; border-radius: 18px; background: color-mix(in srgb, var(--kart) 92%, transparent);
+    border: 2px solid var(--mor); box-shadow: 0 0 22px color-mix(in srgb, var(--mor) 45%, transparent), 0 10px 30px rgba(0,0,0,.5);
+    font-family: "Segoe UI", sans-serif; color: var(--metin);
+  }
+  .hud-oge { display: flex; flex-direction: column; line-height: 1.1; min-width: 64px; }
+  .hud-oge small { font-size: 10px; font-weight: 700; letter-spacing: .06em; color: var(--metinSoluk); }
+  .hud-oge b { font-size: 22px; font-weight: 600; }
+  .hud-oge b em { font-style: normal; font-size: 12px; color: var(--metinSoluk); margin-left: 3px; }
+  #hHiz b { font-size: 34px; color: var(--camgobegi); }
+  .hud-ayrac { width: 1px; align-self: stretch; background: var(--cizgi); }
+  #hPil .cubuk { width: 86px; height: 7px; margin-top: 5px; border-radius: 4px; background: var(--cizgi); overflow: hidden; }
+  #hPil .dolu { height: 100%; background: linear-gradient(90deg, var(--mor), var(--camgobegi)); transition: width .4s; }
+  #hPil.kritik b { color: var(--kirmizi); }
+  #hPil.kritik .dolu { background: var(--kirmizi); }
+  #simKontrol {
+    position: absolute; right: 16px; bottom: 26px; z-index: 1000; gap: 4px; padding: 5px; border-radius: 999px;
+    background: color-mix(in srgb, var(--kart) 90%, transparent); border: 1px solid var(--cizgi);
+    font: 600 12px "Segoe UI", sans-serif; align-items: center;
+  }
+  #simKontrol label { color: var(--metinSoluk); padding: 0 8px; }
+  #simKontrol button { border: 0; border-radius: 999px; padding: 6px 11px; cursor: pointer; background: transparent; color: var(--metinSoluk); font: inherit; }
+  #simKontrol button.aktif { background: var(--mor); color: #fff; }
+  #simKontrol button.ortala { color: var(--camgobegi); }
+  .surus-arac { background: none; border: 0; }
+  .surus-arac .govde {
+    width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; box-sizing: border-box;
+    background: var(--mor); color: #fff; border: 3px solid var(--camgobegi);
+    box-shadow: 0 0 0 6px color-mix(in srgb, var(--camgobegi) 25%, transparent), 0 0 24px var(--mor);
+  }
+  .surus-arac .govde svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .surus-arac.ihlal .govde { background: var(--kirmizi); border-color: #fff; box-shadow: 0 0 0 8px color-mix(in srgb, var(--kirmizi) 35%, transparent), 0 0 28px var(--kirmizi); }
+  #alarm {
+    position: absolute; inset: 0; z-index: 900; pointer-events: none; align-items: flex-start; justify-content: center;
+    box-shadow: inset 0 0 0 4px var(--kirmizi), inset 0 0 120px color-mix(in srgb, var(--kirmizi) 55%, transparent);
+    animation: alarmNabiz 1s ease-in-out infinite;
+  }
+  body.ihlal #alarm { display: flex; }
+  #alarm div {
+    margin-top: 104px; padding: 10px 22px; border-radius: 12px; background: var(--kirmizi); color: #fff;
+    font: 700 15px "Segoe UI", sans-serif; box-shadow: 0 0 30px var(--kirmizi);
+  }
+  @keyframes alarmNabiz { 50% { box-shadow: inset 0 0 0 4px var(--kirmizi), inset 0 0 60px color-mix(in srgb, var(--kirmizi) 30%, transparent); } }
+
+  /* ---- Leaflet koyu tema uyarlaması ---- */
+  .leaflet-container { background: var(--arkaplan); font-family: "Segoe UI", sans-serif; }
+  .leaflet-bar { border: 1px solid var(--cizgi) !important; box-shadow: 0 6px 18px rgba(0,0,0,.45) !important; }
+  .leaflet-bar a { background: var(--kart); color: var(--camgobegi); border-bottom-color: var(--cizgi); }
+  .leaflet-bar a:hover { background: var(--kartAcik); color: var(--camgobegi); }
+  .leaflet-control-attribution { background: color-mix(in srgb, var(--kart) 80%, transparent) !important; color: var(--metinSoluk); }
+  .leaflet-control-attribution a { color: var(--camgobegi); }
+  .leaflet-tooltip {
+    background: var(--kart); color: var(--metin); border: 1px solid var(--mor); border-radius: 8px;
+    box-shadow: 0 6px 18px rgba(0,0,0,.5); font: 12px "Segoe UI", sans-serif; padding: 6px 10px;
+  }
+  .leaflet-tooltip b { color: var(--camgobegi); }
+  .leaflet-tooltip-top:before { border-top-color: var(--mor); }
+</style>
+</head>
+<body>
+<div id="harita"></div>
+<div id="filtreler"></div>
+<div id="tarife"></div>
+<div id="hud">
+  <div class="hud-oge" id="hHiz"><small>HIZ</small><b>0<em>km/s</em></b></div>
+  <div class="hud-ayrac"></div>
+  <div class="hud-oge" id="hSure"><small>SÜRE</small><b>00:00:00</b></div>
+  <div class="hud-oge" id="hTutar"><small>ANLIK TUTAR</small><b>—</b></div>
+  <div class="hud-oge" id="hMesafe"><small>MESAFE</small><b>0<em>m</em></b></div>
+  <div class="hud-oge" id="hPil"><small>BATARYA</small><b>—</b><div class="cubuk"><div class="dolu" style="width:0"></div></div></div>
+</div>
+<div id="simKontrol"><label>Simülasyon</label><button data-c="1" class="aktif">1x</button><button data-c="5">5x</button><button data-c="20">20x</button><button class="ortala" title="Aracı ortala">◎</button></div>
+<div id="alarm"><div></div></div>
+
+<script>
+(function () {
+  "use strict";
+  const kopru = window.chrome && window.chrome.webview;
+  const gonder = (m) => { if (kopru) kopru.postMessage(m); };
+
+  if (typeof L === "undefined") {
+    gonder({ tip: "hata", mesaj: "Harita kütüphanesi yüklenemedi. İnternet bağlantınızı kontrol edin." });
+    return;
+  }
+
+  const IKON = {
+    Scooter: '<svg viewBox="0 0 24 24"><circle cx="5.5" cy="17.5" r="2.5"/><circle cx="18.5" cy="17.5" r="2.5"/><path d="M8 17.5h8L13.5 4.5M11.5 4.5h4"/></svg>',
+    Bisiklet: '<svg viewBox="0 0 24 24"><circle cx="5.5" cy="16" r="3.5"/><circle cx="18.5" cy="16" r="3.5"/><path d="M5.5 16 9 9h6.5L12 16Zm3.5-7-1-2.5M7 6.5h2.5M15.5 9l3 7M15.5 9l-1-3h2"/></svg>',
+    Simsek: '<svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>'
+  };
+  IKON.ElektrikliBisiklet = IKON.Bisiklet;
+
+  const FILTRELER = [
+    { anahtar: "Tumu", ad: "Tümü" },
+    { anahtar: "Scooter", ad: "Scooter" },
+    { anahtar: "ElektrikliBisiklet", ad: "E-Bisiklet" },
+    { anahtar: "Bisiklet", ad: "Bisiklet" }
+  ];
+
+  const durum = { istasyonlar: [], araclar: [], filtre: "Tumu", secili: null, ilkYukleme: true };
+  const isaretler = new Map();   // kod -> L.Marker
+  const katman = L.layerGroup();
+
+  const harita = L.map("harita", { zoomControl: false, minZoom: 10, maxZoom: 19, zoomSnap: 0.25 }).setView([41.0, 29.05], 12);
+  L.control.zoom({ position: "bottomleft" }).addTo(harita);
+  // Koyu altlık: CARTO Dark Matter artık API anahtarı istediği için anahtarsız Esri Dark Gray Canvas
+  // (altlık + etiket katmanı) kullanılır ve CSS ile gece mavisi tonuna boyanır.
+  const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/";
+  L.tileLayer(ESRI + "World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}", {
+    maxZoom: 19, maxNativeZoom: 16, className: "altlik",
+    attribution: 'Tiles &copy; <a href="https://www.esri.com">Esri</a> &mdash; Esri, HERE, Garmin, &copy; OpenStreetMap'
+  }).addTo(harita);
+  L.tileLayer(ESRI + "World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}", {
+    maxZoom: 19, maxNativeZoom: 16, className: "etiketler"
+  }).addTo(harita);
+  katman.addTo(harita);
+
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+  // Pinler istasyon çevresinde ekran pikseline göre halka şeklinde dağıtılır; yakınlaştıkça halka genişler.
+  // Halka, o istasyonun en yakın komşusuna olan piksel mesafesine göre daraltılır; yer yoksa istasyon
+  // küme balonu olarak gösterilir (tıklayınca yakınlaşıp araçlar açılır).
+  const KUME_ESIGI = 24;
+  function halkaYaricapi(ist) {
+    const z = harita.getZoom();
+    const ideal = z < 12.5 ? 38 : z < 13.5 ? 44 : 54;
+    const p = harita.latLngToLayerPoint([ist.enlem, ist.boylam]);
+    let enYakin = Infinity;
+    for (const diger of durum.istasyonlar)
+      if (diger !== ist) enYakin = Math.min(enYakin, p.distanceTo(harita.latLngToLayerPoint([diger.enlem, diger.boylam])));
+    return Math.min(ideal, enYakin / 2 - 16);
+  }
+
+  function kumeHtml(araclar) {
+    const musait = araclar.filter((a) => a.musait).length;
+    return '<div class="kume"><b>' + araclar.length + '</b><span>' + musait + " müsait</span></div>";
+  }
+
+  function pinHtml(a, dx, dy, kucuk) {
+    const siniflar = ["pin", "t-" + a.tip];
+    if (kucuk) siniflar.push("kucuk");
+    if (!a.musait) siniflar.push("pasif");
+    if (a.kritik) siniflar.push("kritik");
+    if (a.kod === durum.secili) siniflar.push("secili");
+    const uzunluk = Math.hypot(dx, dy);
+    const aci = Math.atan2(-dy, -dx) * 180 / Math.PI;
+    return '<div class="' + siniflar.join(" ") + '" data-kod="' + esc(a.kod) + '">' +
+      '<span class="kol" style="width:' + uzunluk.toFixed(1) + 'px;transform:rotate(' + aci.toFixed(1) + 'deg)"></span>' +
+      '<div class="rozet">' + IKON[a.tip] + '</div>' +
+      (a.tip === "ElektrikliBisiklet" ? '<span class="simsek">' + IKON.Simsek + "</span>" : "") +
+      '<span class="pil">' + (a.bataryaVar ? "%" + Math.round(a.batarya) + " · " : "") + esc(a.fiyat || "") + "</span>" +
+      "</div>";
+  }
+
+  function ciz() {
+    katman.clearLayers();
+    isaretler.clear();
+    if (surus.aktif) return;
+
+    for (const ist of durum.istasyonlar) {
+      const konum = [ist.enlem, ist.boylam];
+      const araclar = durum.araclar.filter((a) => a.istasyonId === ist.id && (durum.filtre === "Tumu" || a.tip === durum.filtre));
+      const r = halkaYaricapi(ist);
+      const seciliBurada = araclar.some((a) => a.kod === durum.secili);
+
+      if (r < KUME_ESIGI && !seciliBurada) {
+        if (!araclar.length) continue;
+        L.marker(konum, {
+          icon: L.divIcon({ className: "pin-kap", html: kumeHtml(araclar), iconSize: [46, 46], iconAnchor: [23, 23] }),
+          title: ist.ad
+        }).bindTooltip("<b>" + esc(ist.ad) + "</b><br>Yakınlaştırmak için tıklayın", { direction: "top", offset: [0, -22] })
+          .on("click", (e) => { L.DomEvent.stopPropagation(e); harita.flyTo(konum, Math.max(harita.getZoom() + 2, 14), { duration: .6 }); })
+          .addTo(katman);
+        continue;
+      }
+
+      L.marker(konum, {
+        icon: L.divIcon({ className: "istasyon-kap", html: '<div class="istasyon"></div>', iconSize: [14, 14], iconAnchor: [7, 7] }),
+        zIndexOffset: -1000, keyboard: false
+      }).bindTooltip("<b>" + esc(ist.ad) + "</b><br>" + ist.musait + " müsait / " + ist.kapasite + " kapasite",
+        { direction: "top", offset: [0, -10] }).addTo(katman);
+
+      araclar.forEach((a, i) => {
+        const aci = -Math.PI / 2 + (2 * Math.PI * i) / Math.max(1, araclar.length);
+        const yr = Math.max(18, r), dx = Math.cos(aci) * yr, dy = Math.sin(aci) * yr;
+        const m = L.marker(konum, {
+          icon: L.divIcon({ className: "pin-kap", html: pinHtml(a, dx, dy, r < 34 && a.kod !== durum.secili), iconSize: [34, 34], iconAnchor: [17 - dx, 17 - dy] }),
+          zIndexOffset: a.kod === durum.secili ? 1000 : 0,
+          title: a.kod + " • " + a.turAdi + " • " + (a.fiyat || "")
+        });
+        m.on("click", (e) => { L.DomEvent.stopPropagation(e); sec(a.kod, true); });
+        m.addTo(katman);
+        isaretler.set(a.kod, m);
+      });
+    }
+  }
+
+  function sec(kod, bildir) {
+    durum.secili = kod;
+    ciz();
+    if (bildir && kod) gonder({ tip: "aracSecildi", kod: kod });
+  }
+
+  function filtreleriCiz() {
+    const kap = document.getElementById("filtreler");
+    const yerde = durum.araclar.filter((a) => a.istasyonId != null);
+    kap.innerHTML = FILTRELER.map((f) => {
+      const sayi = f.anahtar === "Tumu" ? yerde.length : yerde.filter((a) => a.tip === f.anahtar).length;
+      return '<button class="hap' + (durum.filtre === f.anahtar ? " aktif" : "") + '" data-f="' + f.anahtar + '">' +
+        '<span class="nokta n-' + f.anahtar + '"></span>' + f.ad + ' <span class="sayi">' + sayi + "</span></button>";
+    }).join("");
+    kap.querySelectorAll(".hap").forEach((b) => b.addEventListener("click", () => {
+      durum.filtre = b.dataset.f;
+      const secili = durum.araclar.find((a) => a.kod === durum.secili);
+      if (secili && durum.filtre !== "Tumu" && secili.tip !== durum.filtre) {
+        durum.secili = null;
+        gonder({ tip: "secimKaldirildi" });
+      }
+      filtreleriCiz();
+      ciz();
+    }));
+  }
+
+  function paletUygula(palet) {
+    for (const [ad, deger] of Object.entries(palet || {}))
+      document.documentElement.style.setProperty("--" + ad, deger);
+  }
+  const renk = (ad) => getComputedStyle(document.documentElement).getPropertyValue("--" + ad).trim();
+
+  // ---------- Yasaklı bölgeler (C# GeofenceServisi tek doğruluk kaynağıdır) ----------
+  const bolgeKatmani = L.layerGroup().addTo(harita);
+  let bolgeler = [];
+  let aktifBolge = null;
+  function bolgeleriCiz() {
+    bolgeKatmani.clearLayers();
+    const kirmizi = renk("kirmizi");
+    for (const b of bolgeler) {
+      const aktif = b.ad === aktifBolge;
+      const poligon = L.polygon(b.noktalar, {
+        color: kirmizi, weight: aktif ? 3 : 1.6, dashArray: aktif ? null : "6 5",
+        fillColor: kirmizi, fillOpacity: aktif ? .42 : .2, className: "bolge" + (aktif ? " aktif" : "")
+      }).bindTooltip("<b>⛔ " + esc(b.ad) + "</b><br>" + esc(b.aciklama || "Park edilmez / yasaklı bölge"), { sticky: true });
+      poligon.addTo(bolgeKatmani);
+      if (harita.getZoom() >= 14.5)
+        L.marker(poligon.getBounds().getCenter(), {
+          icon: L.divIcon({ className: "bolge-etiket", html: "<div>⛔ PARK EDİLMEZ</div>", iconSize: [0, 0] }),
+          interactive: false, keyboard: false
+        }).addTo(bolgeKatmani);
+    }
+  }
+
+  function tarifeGoster(t) {
+    const kutu = document.getElementById("tarife");
+    if (!t) { kutu.style.display = "none"; return; }
+    kutu.className = t.carpan > 1 ? "yuksek" : t.carpan < 1 ? "indirim" : "";
+    kutu.innerHTML = (t.carpan > 1 ? "⚡ " : t.carpan < 1 ? "☾ " : "") + esc(t.ad) + "<span>" + Number(t.carpan).toFixed(1) + "x</span>";
+    kutu.style.display = "block";
+  }
+
+  function veriYukle(m) {
+    paletUygula(m.palet);
+    bolgeler = m.bolgeler || bolgeler;
+    tarifeGoster(m.tarife);
+    durum.istasyonlar = m.istasyonlar || [];
+    durum.araclar = m.araclar || [];
+    if (durum.secili && !durum.araclar.some((a) => a.kod === durum.secili && a.istasyonId != null)) durum.secili = null;
+
+    if (durum.ilkYukleme && durum.istasyonlar.length) {
+      tumIstasyonlariGoster();
+      durum.ilkYukleme = false;
+    }
+    filtreleriCiz();
+    bolgeleriCiz();
+    ciz();
+    document.body.classList.add("hazir");
+  }
+
+  // ======================= CANLI SÜRÜŞ SİMÜLASYONU =======================
+  // Araç başlangıç istasyonundan en yakın yasaklı bölgenin içinden geçen, sokak dönüşlerini
+  // taklit eden kırık bir rotada 15-25 km/s hızla ilerler; her adımda konum C#'a bildirilir.
+  // Bölge ihlali kararını C# (GeofenceServisi) verir ve "hud" mesajıyla geri gönderir.
+  const surusKatmani = L.layerGroup().addTo(harita);
+  const surus = { aktif: false, konum: null, baslangic: null, rota: [], hedefler: [], mesafe: 0, hiz: 0, hizHedef: 18,
+                  carpan: 1, sayac: null, isaret: null, cizgi: null, parilti: null, takip: true, tik: 0, arac: null };
+
+  const METRE_ENLEM = 111320;
+  const kaydir = (p, kuzeyM, doguM) => L.latLng(p.lat + kuzeyM / METRE_ENLEM,
+                                                p.lng + doguM / (METRE_ENLEM * Math.cos(p.lat * Math.PI / 180)));
+  const rastgele = (a, b) => a + Math.random() * (b - a);
+  const bolgeMerkezi = (b) => L.polygon(b.noktalar).getBounds().getCenter();
+
+  function araNoktalar(a, b, adim) {
+    // Düz çizgi yerine ±35 m sapmalı ara noktalar (sokak dönüşü hissi)
+    const sonuc = [], n = Math.max(1, Math.round(a.distanceTo(b) / adim));
+    for (let i = 1; i <= n; i++) {
+      const t = i / n;
+      const p = L.latLng(a.lat + (b.lat - a.lat) * t, a.lng + (b.lng - a.lng) * t);
+      sonuc.push(i === n ? p : kaydir(p, rastgele(-35, 35), rastgele(-35, 35)));
+    }
+    return sonuc;
+  }
+
+  function rotaPlanla(baslangic) {
+    let enYakin = null, enKisa = Infinity;
+    for (const b of bolgeler) {
+      const d = baslangic.distanceTo(bolgeMerkezi(b));
+      if (d < enKisa) { enKisa = d; enYakin = b; }
+    }
+    const hedefler = [];
+    if (enYakin && enKisa < 2500) {
+      const merkez = bolgeMerkezi(enYakin);
+      const cikis = L.latLng(merkez.lat + (merkez.lat - baslangic.lat) * 0.9, merkez.lng + (merkez.lng - baslangic.lng) * 0.9);
+      let onceki = baslangic;
+      for (const n of [merkez, cikis]) { hedefler.push(...araNoktalar(onceki, n, 90)); onceki = n; }
+    }
+    return hedefler;
+  }
+
+  function serbestHedef() {
+    const p = kaydir(surus.baslangic, rastgele(-650, 650), rastgele(-650, 650));
+    return araNoktalar(surus.konum, p, 90);
+  }
+
+  function aracIkonu(ihlal) {
+    return L.divIcon({
+      className: "surus-arac" + (ihlal ? " ihlal" : ""),
+      html: '<div class="govde">' + (IKON[surus.arac && surus.arac.tip] || IKON.Scooter) + "</div>",
+      iconSize: [40, 40], iconAnchor: [20, 20]
+    });
+  }
+
+  function surusBaslat(m) {
+    paletUygula(m.palet);
+    bolgeler = m.bolgeler || [];
+    durum.istasyonlar = m.istasyonlar || [];
+    surus.aktif = true;
+    surus.arac = m.arac;
+    surus.baslangic = L.latLng(m.baslangic.enlem, m.baslangic.boylam);
+    surus.konum = surus.baslangic;
+    surus.rota = [surus.konum];
+    surus.mesafe = 0;
+    surus.hiz = 0;
+    surus.takip = true;
+    surus.hedefler = rotaPlanla(surus.konum);
+    aktifBolge = null;
+
+    document.body.classList.add("surus-modu", "hazir");
+    document.body.classList.remove("ihlal");
+    katman.clearLayers();
+    surusKatmani.clearLayers();
+
+    for (const ist of durum.istasyonlar)
+      L.marker([ist.enlem, ist.boylam], {
+        icon: L.divIcon({ className: "istasyon-kap", html: '<div class="istasyon"></div>', iconSize: [14, 14], iconAnchor: [7, 7] }),
+        keyboard: false
+      }).bindTooltip("<b>" + esc(ist.ad) + "</b><br>Bırakma noktası", { direction: "top", offset: [0, -10] }).addTo(surusKatmani);
+
+    surus.parilti = L.polyline(surus.rota, { color: renk("camgobegi"), weight: 12, opacity: .22, lineCap: "round" }).addTo(surusKatmani);
+    surus.cizgi = L.polyline(surus.rota, { color: renk("mor"), weight: 5, opacity: .95, lineCap: "round", lineJoin: "round" }).addTo(surusKatmani);
+    surus.isaret = L.marker(surus.konum, { icon: aracIkonu(false), zIndexOffset: 2000, keyboard: false }).addTo(surusKatmani);
+
+    const sinir = L.latLngBounds([surus.konum].concat(surus.hedefler.length ? [surus.hedefler[surus.hedefler.length - 1]] : []));
+    if (harita.getSize().x > 300) harita.fitBounds(sinir.pad(0.6), { maxZoom: 16.5, animate: false, paddingTopLeft: [40, 120] });
+    else harita.setView(surus.konum, 16, { animate: false });
+    bolgeleriCiz();
+    if (surus.sayac) clearInterval(surus.sayac);
+    surus.sayac = setInterval(surusAdimi, 500);
+    simKontrolCiz();
+  }
+
+  function surusAdimi() {
+    if (!surus.aktif) return;
+    const dt = 0.5 * surus.carpan;                       // saniye (simülasyon hızlandırmalı)
+    if (surus.tik++ % 16 === 0) surus.hizHedef = rastgele(15, 25);
+    surus.hiz += (surus.hizHedef - surus.hiz) * 0.25;    // yumuşak hızlanma
+    let kalan = surus.hiz / 3.6 * dt;                    // metre
+    while (kalan > 0) {
+      if (!surus.hedefler.length) surus.hedefler = serbestHedef();
+      const hedef = surus.hedefler[0];
+      const d = surus.konum.distanceTo(hedef);
+      if (d <= kalan) { surus.konum = hedef; surus.hedefler.shift(); kalan -= d; surus.mesafe += d; surus.rota.push(hedef); }
+      else {
+        const t = kalan / d;
+        surus.konum = L.latLng(surus.konum.lat + (hedef.lat - surus.konum.lat) * t, surus.konum.lng + (hedef.lng - surus.konum.lng) * t);
+        surus.mesafe += kalan;
+        kalan = 0;
+      }
+    }
+    const goruntu = surus.rota.concat([surus.konum]);
+    surus.cizgi.setLatLngs(goruntu);
+    surus.parilti.setLatLngs(goruntu);
+    surus.isaret.setLatLng(surus.konum);
+    if (surus.takip && !harita.getBounds().pad(-0.2).contains(surus.konum)) harita.panTo(surus.konum, { animate: true, duration: .4 });
+
+    document.querySelector("#hHiz b").innerHTML = Math.round(surus.hiz) + "<em>km/s</em>";
+    document.querySelector("#hMesafe b").innerHTML = surus.mesafe >= 1000
+      ? (surus.mesafe / 1000).toFixed(2) + "<em>km</em>" : Math.round(surus.mesafe) + "<em>m</em>";
+    gonder({ tip: "konum", enlem: surus.konum.lat, boylam: surus.konum.lng,
+             hiz: Math.round(surus.hiz * 10) / 10, mesafe: Math.round(surus.mesafe) });
+  }
+
+  function hudGuncelle(m) {
+    document.querySelector("#hSure b").textContent = m.sure;
+    document.querySelector("#hTutar b").textContent = m.tutar;
+    const pil = document.getElementById("hPil");
+    if (m.bataryaVar) {
+      pil.querySelector("b").textContent = "%" + Math.round(m.batarya);
+      pil.querySelector(".dolu").style.width = Math.max(0, Math.min(100, m.batarya)) + "%";
+      pil.classList.toggle("kritik", m.batarya < 15);
+    } else {
+      pil.querySelector("b").textContent = "Pedal";
+      pil.querySelector(".dolu").style.width = "0";
+    }
+    if ((m.bolge || null) !== aktifBolge) {
+      aktifBolge = m.bolge || null;
+      document.body.classList.toggle("ihlal", !!aktifBolge);
+      document.querySelector("#alarm div").textContent = aktifBolge ? "⛔ YASAKLI BÖLGE: " + aktifBolge + " — burada park edilemez!" : "";
+      if (surus.isaret) surus.isaret.setIcon(aracIkonu(!!aktifBolge));
+      bolgeleriCiz();
+    }
+  }
+
+  function uyariFlas(mesaj) {
+    document.querySelector("#alarm div").textContent = mesaj;
+    document.body.classList.add("ihlal");
+    setTimeout(() => { if (!aktifBolge) document.body.classList.remove("ihlal"); }, 3500);
+  }
+
+  function surusBitir() {
+    surus.aktif = false;
+    if (surus.sayac) clearInterval(surus.sayac);
+    surus.sayac = null;
+    surusKatmani.clearLayers();
+    aktifBolge = null;
+    document.body.classList.remove("surus-modu", "ihlal");
+    bolgeleriCiz();
+  }
+
+  function simKontrolCiz() {
+    document.querySelectorAll("#simKontrol button[data-c]").forEach((b) =>
+      b.classList.toggle("aktif", Number(b.dataset.c) === surus.carpan));
+  }
+  document.querySelectorAll("#simKontrol button[data-c]").forEach((b) => b.addEventListener("click", () => {
+    surus.carpan = Number(b.dataset.c);
+    simKontrolCiz();
+  }));
+  document.querySelector("#simKontrol .ortala").addEventListener("click", () => {
+    surus.takip = true;
+    if (surus.konum) harita.setView(surus.konum, Math.max(harita.getZoom(), 16));
+  });
+  harita.on("dragstart", () => { if (surus.aktif) surus.takip = false; });
+  harita.on("zoomend", () => bolgeleriCiz());
+
+  // Açılış görünümü: 5 istasyonun (Maltepe dahil) tamamı tek ekranda. Üstte filtre hapları,
+  // kenarlarda pin halkaları / küme balonları için pay bırakılır. Kullanıcı haritayı elle
+  // oynatana kadar pencere boyutu değişirse (ör. tam ekran) görünüm yeniden sığdırılır.
+  let kullaniciOynatti = false;
+  let sigdirmaBekliyor = false;
+  function tumIstasyonlariGoster() {
+    if (!durum.istasyonlar.length) return;
+    const boyut = harita.getSize();
+    // Harita gizliyken (WinForms sayfası henüz gösterilmeden) boyut ~0 olur; o anda sığdırmak
+    // minZoom'a düşürür. Gerçek boyut gelene kadar ertelenir.
+    if (boyut.x < 300 || boyut.y < 200) { sigdirmaBekliyor = true; return; }
+    sigdirmaBekliyor = false;
+    harita.fitBounds(durum.istasyonlar.map((i) => [i.enlem, i.boylam]),
+      { paddingTopLeft: [70, 110], paddingBottomRight: [70, 70], animate: false });
+  }
+  function boyutDegisti() {
+    harita.invalidateSize({ animate: false });
+    if (durum.ilkYukleme || surus.aktif) return;
+    if (sigdirmaBekliyor || !kullaniciOynatti) { tumIstasyonlariGoster(); ciz(); }
+  }
+  const kap = harita.getContainer();
+  ["mousedown", "wheel", "touchstart"].forEach((o) => kap.addEventListener(o, () => { kullaniciOynatti = true; }, { passive: true }));
+  if (window.ResizeObserver) new ResizeObserver(boyutDegisti).observe(kap);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) boyutDegisti(); });
+
+  harita.on("zoomend", ciz);
+  harita.on("click", () => {
+    if (durum.secili) { sec(null, false); gonder({ tip: "secimKaldirildi" }); }
+  });
+
+  if (kopru) {
+    kopru.addEventListener("message", (e) => {
+      const m = e.data;
+      if (!m || typeof m !== "object") return;
+      if (m.tip === "veri") veriYukle(m);
+      else if (m.tip === "secimTemizle") sec(null, false);
+      else if (m.tip === "boyut") boyutDegisti();
+      else if (m.tip === "surusBaslat") surusBaslat(m);
+      else if (m.tip === "hud") hudGuncelle(m);
+      else if (m.tip === "uyari") uyariFlas(m.mesaj);
+      else if (m.tip === "surusBitti") surusBitir();
+    });
+  }
+  gonder({ tip: "hazir" });
+})();
+</script>
+</body>
+</html>
