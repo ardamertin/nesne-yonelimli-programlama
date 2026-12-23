@@ -1,0 +1,49 @@
+# Visual Studio / .NET build çıktıları
+[Bb]in/
+[Oo]bj/
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+[Ll]og/
+[Ll]ogs/
+
+# Visual Studio dosyaları
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.userprefs
+
+# NuGet
+packages/
+*.nupkg
+project.lock.json
+
+# Test / coverage çıktıları
+TestResults/
+[Cc]overage/*.xml
+
+# Veritabanı dosyaları
+*.mdf
+*.ldf
+*.ndf
+*.db
+*.sqlite
+*.sqlite3
+
+# Gizli yapılandırma / bağlantı bilgileri
+appsettings.json
+appsettings.*.json
+!appsettings.Example.json
+*.pfx
+*.pem
+secrets.json
+*.env
+.env
+
+# Diğer
+*.cache
+*.tmp
+~$*
