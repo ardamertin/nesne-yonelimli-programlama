@@ -1,0 +1,15 @@
+bin/
+obj/
+.vs/
+*.user
+
+# yerel veritabanı (uygulama ilk açılışta kendisi oluşturur)
+*.db
+*.db-shm
+*.db-wal
+
+# teslim dışı dosyalar
+odev.pdf
+CSharp_WinForms_OOP_TODO_Odevi.pdf
+DEVIR.md
+ANLATIM.md
